@@ -26,11 +26,11 @@
       <div id="processingSubmenu" class="dropdown-content hidden pl-8 space-y-1">
         <a href="upload.php" class="sidebar-link flex items-center space-x-2 px-2 py-2 rounded hover:bg-blue-700">
           <i data-lucide="upload" class="w-4 h-4 flex-shrink-0"></i>
-          <span class="sidebar-text">Upload File</span>
+          <span class="sidebar-text">Terminal</span>
         </a>
         <a href="history.php" class="sidebar-link flex items-center space-x-2 px-2 py-2 rounded hover:bg-blue-700">
           <i data-lucide="history" class="w-4 h-4 flex-shrink-0"></i>
-          <span class="sidebar-text">Processing History</span>
+          <span class="sidebar-text">Dynamic preference</span>
         </a>
       </div>
     </div>
@@ -89,3 +89,12 @@
     </a>
   </div>
 </aside>
+
+<!-- Automatically initialise Lucide icons for the sidebar -->
+<script>
+  (function() {
+    if (typeof lucide !== 'undefined' && lucide.createIcons) {
+      lucide.createIcons();
+    }
+  })();
+</script>
