@@ -1,3 +1,16 @@
+<?php
+/**
+ * USM/settings_preferences.php
+ * General Preferences - requires authentication
+ */
+require_once __DIR__ . '/../bridge/auth.php';
+
+// Require authentication
+auth_init();
+require_auth();
+
+$currentUser = current_user();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,13 +53,13 @@
             <label class="block text-sm font-medium text-gray-600">Dashboard Refresh (sec)</label>
             <input type="number" class="mt-1 w-full px-3 py-2 border rounded-lg" value="30">
           </div>
-          <!-- Dark Mode toggle is now in the navbar (top-right) -->
           <button class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Save Preferences</button>
         </div>
       </div>
     </main>
   </div>
 
+  <script src="../js/session-timeout.js"></script>
   <script>
     lucide.createIcons();
   </script>

@@ -34,24 +34,6 @@ function db(): PDO {
 }
 
 /**
- * Get the current user (from session) or a default system user.
- * Returns array with id + username, or null if not logged in.
- */
-function current_user(): ?array {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-    if (!empty($_SESSION['user_id'])) {
-        return [
-            'id'       => (int)$_SESSION['user_id'],
-            'username' => $_SESSION['username'] ?? 'admin',
-        ];
-    }
-    // Fallback: default admin (id 1) for local development
-    return ['id' => 1, 'username' => 'admin'];
-}
-
-/**
  * Get client IP address.
  */
 function client_ip(): string {

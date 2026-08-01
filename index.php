@@ -1,100 +1,85 @@
+<?php
+/**
+ * index.php
+ * Dashboard - requires authentication
+ */
+require_once __DIR__ . '/bridge/auth.php';
+
+// Require authentication
+auth_init();
+require_auth();
+
+$currentUser = current_user();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DataPrep Platform - Dashboard</title>
+  <title>Dashboard - DataPrep</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="flex h-screen overflow-hidden bg-gray-100 dark:bg-gray-900">
-
-  <!-- Sidebar -->
+<body class="flex h-screen overflow-hidden bg-white dark:bg-gray-900">
   <?php include 'components/sidebar.php'; ?>
-
-  <!-- Right container: navbar + main -->
   <div class="flex-1 flex flex-col overflow-hidden">
     <?php include 'components/navbar.php'; ?>
-
-    <!-- Main Content -->
     <main class="flex-1 overflow-y-auto p-6">
-      <!-- Stats Cards: 6 columns x 2 rows = 12 cards -->
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
-        <?php
-        $stats = [
-          ['Files Uploaded', '24', 'bg-blue-100 text-blue-800', 'file-up'],
-          ['Rows Processed', '12,540', 'bg-green-100 text-green-800', 'rows'],
-          ['Storage Used', '256 MB', 'bg-yellow-100 text-yellow-800', 'hard-drive'],
-          ['Processed Today', '8', 'bg-purple-100 text-purple-800', 'timer'],
-          ['Avg. Time', '3.2 sec', 'bg-pink-100 text-pink-800', 'clock'],
-          ['Duplicates Removed', '3,210', 'bg-red-100 text-red-800', 'copy-x'],
-        ];
-        foreach ($stats as $stat) {
-          echo "
-          <div class='bg-white dark:bg-gray-800 p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
-            <div class='{$stat[2]} p-3 rounded-full'>
-              <i data-lucide='{$stat[3]}' class='w-6 h-6'></i>
-            </div>
-            <div>
-              <p class='text-sm text-gray-500 dark:text-gray-400'>{$stat[0]}</p>
-              <p class='text-2xl font-bold text-gray-700 dark:text-gray-200'>{$stat[1]}</p>
-            </div>
-          </div>";
-        }
-        ?>
-      </div>
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
-        <?php
-        $stats2 = [
-          ['Columns Cleaned', '45', 'bg-indigo-100 text-indigo-800', 'columns'],
-          ['Downloads', '12', 'bg-teal-100 text-teal-800', 'download'],
-          ['Errors Today', '0', 'bg-gray-100 text-gray-800', 'alert-circle'],
-          ['Active Users', '2', 'bg-orange-100 text-orange-800', 'user-check'],
-          ['Process. Success', '98%', 'bg-lime-100 text-lime-800', 'check-circle-2'],
-          ['Uptime', '99.9%', 'bg-cyan-100 text-cyan-800', 'activity'],
-        ];
-        foreach ($stats2 as $stat) {
-          echo "
-          <div class='bg-white dark:bg-gray-800 p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
-            <div class='{$stat[2]} p-3 rounded-full'>
-              <i data-lucide='{$stat[3]}' class='w-6 h-6'></i>
-            </div>
-            <div>
-              <p class='text-sm text-gray-500 dark:text-gray-400'>{$stat[0]}</p>
-              <p class='text-2xl font-bold text-gray-700 dark:text-gray-200'>{$stat[1]}</p>
-            </div>
-          </div>";
-        }
-        ?>
+      <div class="mb-6">
+        <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200">Dashboard</h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Welcome back, <?= htmlspecialchars($currentUser['full_name'] ?? $currentUser['username']) ?>!</p>
       </div>
 
-      <!-- Metabase section -->
-      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-6">
-        <h2 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
-          <i data-lucide="bar-chart-3" class="w-5 h-5 text-blue-800"></i>
-          <span>Metabase Analytics</span>
-        </h2>
-        <div class="bg-gray-200 dark:bg-gray-700 rounded h-96 flex items-center justify-center">
-          <span class="text-gray-500 dark:text-gray-400">Metabase dashboard will be embedded here</span>
+      <!-- Stats Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-600 dark:text-gray-400">Total Users</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-gray-200" id="totalUsers">-</p>
+            </div>
+            <i data-lucide="users" class="w-8 h-8 text-blue-800"></i>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-600 dark:text-gray-400">Active Scripts</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-gray-200" id="activeScripts">-</p>
+            </div>
+            <i data-lucide="file-code" class="w-8 h-8 text-green-600"></i>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-600 dark:text-gray-400">Transactions</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-gray-200" id="totalTransactions">-</p>
+            </div>
+            <i data-lucide="activity" class="w-8 h-8 text-purple-600"></i>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-600 dark:text-gray-400">Your Role</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-gray-200"><?= htmlspecialchars(ucfirst(str_replace('_', ' ', $currentUser['role']))) ?></p>
+            </div>
+            <i data-lucide="shield" class="w-8 h-8 text-yellow-600"></i>
+          </div>
         </div>
       </div>
 
       <!-- Recent Activity -->
-      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
-        <h2 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
-          <i data-lucide="clock-4" class="w-5 h-5 text-blue-800"></i>
-          <span>Recent Activity</span>
-        </h2>
-        <p class="text-gray-500 dark:text-gray-400">Processing history and logs will appear here.</p>
+      <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border dark:border-gray-700">
+        <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">Recent Activity</h3>
+        <div id="recentActivity" class="space-y-3">
+          <p class="text-sm text-gray-500">Loading...</p>
+        </div>
       </div>
     </main>
   </div>
 
-  <!-- Scripts (sidebar toggle & dropdowns are handled by js/sidebar.js via navbar.php) -->
-  <script>
-    // Initialize Lucide icons
-    lucide.createIcons();
-  </script>
+  <script src="../js/dashboard.js"></script>
 </body>
 </html>

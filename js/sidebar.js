@@ -77,22 +77,31 @@
       }
     });
 
-    // ---------- OPEN-ONLY DROPDOWN TOGGLES ----------
+    // ---------- DROPDOWN TOGGLES (open/close, multiple allowed) ----------
     sidebar.addEventListener('click', function(e) {
       const toggle = e.target.closest('.dropdown-toggle');
       if (!toggle) return;
       e.preventDefault();
-      e.stopImmediatePropagation(); // kill any other listeners on the same element
+      e.stopPropagation();
       const targetId = toggle.getAttribute('data-target');
       const target = document.getElementById(targetId);
       const arrow = toggle.querySelector('.arrow');
-      if (target) {
+      if (!target) return;
+
+      const isHidden = target.classList.contains('hidden');
+      if (isHidden) {
+        // Open this dropdown
         target.classList.remove('hidden');
         target.style.pointerEvents = 'auto';
         if (arrow) arrow.classList.add('rotate-180');
-        saveOpenDropdowns();
+      } else {
+        // Close this dropdown only
+        target.classList.add('hidden');
+        target.style.pointerEvents = 'none';
+        if (arrow) arrow.classList.remove('rotate-180');
       }
-    }, true); // capture phase to run first
+      saveOpenDropdowns();
+    }, true);
 
     // Prevent clicks inside dropdowns from doing anything else
     document.querySelectorAll('.dropdown-content').forEach(el => {

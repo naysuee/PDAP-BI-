@@ -1,12 +1,16 @@
 <?php
-session_start();
-$_SESSION = [];
+/**
+ * logout.php
+ * Secure logout with transaction logging
+ */
+require_once __DIR__ . '/bridge/auth.php';
 
-if (ini_get('session.use_cookies')) {
-    $cookieParameters = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000, $cookieParameters['path'], $cookieParameters['domain'], $cookieParameters['secure'], $cookieParameters['httponly']);
-}
+// Initialize auth system
+auth_init();
 
-session_destroy();
-header('Location: index.php');
+// Logout
+logout();
+
+// Redirect to login
+header('Location: /PDAP-BI/login.php');
 exit;

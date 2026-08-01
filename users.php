@@ -1,3 +1,17 @@
+<?php
+/**
+ * users.php
+ * User Management with full RBAC integration
+ */
+require_once __DIR__ . '/bridge/auth.php';
+
+// Require authentication and permission
+auth_init();
+require_permission('manage_users');
+
+$currentUser = current_user();
+$isSuperAdmin = $currentUser && $currentUser['role'] === 'super_admin';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,149 +32,137 @@
           <span>User Management</span>
         </h2>
 
-        <!-- 12 Stats Cards -->
-        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
-          <?php
-          $userStats = [
-            ['Total Users', '14', 'bg-blue-100 text-blue-800', 'users'],
-            ['Active', '10', 'bg-green-100 text-green-800', 'user-check'],
-            ['Inactive', '3', 'bg-yellow-100 text-yellow-800', 'user-x'],
-            ['Admins', '2', 'bg-purple-100 text-purple-800', 'shield'],
-            ['Standard', '8', 'bg-indigo-100 text-indigo-800', 'user'],
-            ['Analysts', '4', 'bg-teal-100 text-teal-800', 'bar-chart-3'],
-            ['New Today', '1', 'bg-pink-100 text-pink-800', 'user-plus'],
-            ['Last Login', '2 min ago', 'bg-red-100 text-red-800', 'clock'],
-            ['Online Now', '3', 'bg-lime-100 text-lime-800', 'wifi'],
-            ['Failed Logins', '0', 'bg-gray-200 text-gray-800', 'alert-circle'],
-            ['Password Reset Req.', '2', 'bg-amber-100 text-amber-800', 'key'],
-            ['Locked Accounts', '1', 'bg-orange-100 text-orange-800', 'lock'],
-          ];
-          foreach ($userStats as $stat) {
-            echo "
-            <div class='bg-white dark:bg-gray-700 p-3 rounded-lg shadow hover:shadow-md transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
-              <div class='{$stat[2]} p-2 rounded-full'>
-                <i data-lucide='{$stat[3]}' class='w-5 h-5'></i>
-              </div>
-              <div>
-                <p class='text-xs text-gray-500 dark:text-gray-400'>{$stat[0]}</p>
-                <p class='text-lg font-bold text-gray-700 dark:text-gray-200'>{$stat[1]}</p>
-              </div>
-            </div>";
-          }
-          ?>
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6" id="statsGrid">
+          <div class="bg-blue-50 dark:bg-gray-700 p-4 rounded-lg border border-blue-200 dark:border-gray-600">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Total Users</p>
+            <p class="text-2xl font-bold text-blue-800 dark:text-blue-400" id="statTotal">0</p>
+          </div>
+          <div class="bg-green-50 dark:bg-gray-700 p-4 rounded-lg border border-green-200 dark:border-gray-600">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Active</p>
+            <p class="text-2xl font-bold text-green-800 dark:text-green-400" id="statActive">0</p>
+          </div>
+          <div class="bg-yellow-50 dark:bg-gray-700 p-4 rounded-lg border border-yellow-200 dark:border-gray-600">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Inactive</p>
+            <p class="text-2xl font-bold text-yellow-800 dark:text-yellow-400" id="statInactive">0</p>
+          </div>
+          <div class="bg-purple-50 dark:bg-gray-700 p-4 rounded-lg border border-purple-200 dark:border-gray-600">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Admins</p>
+            <p class="text-2xl font-bold text-purple-800 dark:text-purple-400" id="statAdmins">0</p>
+          </div>
         </div>
 
-        <!-- User Table -->
-        <div class="mb-6">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200">Users</h3>
-            <button onclick="openAddUserModal()" class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center space-x-2">
-              <i data-lucide="user-plus" class="w-4 h-4"></i>
-              <span>Add User</span>
-            </button>
+        <!-- Filters -->
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center space-x-3">
+            <input type="text" id="searchInput" placeholder="Search users..." class="px-3 py-2 border rounded-lg text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+            <select id="statusFilter" class="px-3 py-2 border rounded-lg text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+              <option value="">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="suspended">Suspended</option>
+            </select>
           </div>
-          <div class="overflow-x-auto border rounded-lg dark:border-gray-700">
-            <table class="w-full text-left">
-              <thead class="bg-gray-50 dark:bg-gray-700">
-                <tr>
-                  <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">User</th>
-                  <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Role</th>
-                  <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Status</th>
-                  <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Last Login</th>
-                  <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y dark:divide-gray-700">
-                <?php
-                $users = [
-                  ['Admin User', 'admin@dataprep.com', 'Administrator', 'Active', '2026-07-16 08:30'],
-                  ['John Doe', 'john@dataprep.com', 'User', 'Active', '2026-07-15 14:22'],
-                  ['Jane Smith', 'jane@dataprep.com', 'Analyst', 'Inactive', '2026-07-10 09:15'],
-                  ['Mark Lee', 'mark@dataprep.com', 'User', 'Active', '2026-07-16 07:45'],
-                ];
-                foreach ($users as $idx => $u):
-                ?>
-                <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-                  <td class="px-4 py-3 text-sm dark:text-gray-300">
-                    <div class="flex items-center space-x-2">
-                      <i data-lucide="user" class="w-5 h-5 text-gray-500 dark:text-gray-400"></i>
-                      <div>
-                        <span class="font-medium"><?= $u[0] ?></span>
-                        <span class="block text-xs text-gray-400"><?= $u[1] ?></span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 text-sm dark:text-gray-300"><?= $u[2] ?></td>
-                  <td class="px-4 py-3">
-                    <span class="px-2 py-1 text-xs rounded-full <?= $u[3]=='Active' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' ?>">
-                      <?= $u[3] ?>
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-sm dark:text-gray-300"><?= $u[4] ?></td>
-                  <td class="px-4 py-3">
-                    <div class="flex space-x-2">
-                      <button onclick="openEditUserModal(<?= $idx ?>)" class="text-blue-600 hover:underline text-sm">Edit</button>
-                      <button class="text-gray-500 hover:text-red-600 text-sm">Delete</button>
-                      <button onclick="openPermissionsModal(<?= $idx ?>)" class="text-gray-500 hover:text-green-600 text-sm">Permissions</button>
-                    </div>
-                  </td>
-                </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
+          <button onclick="openUserModal()" class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center space-x-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Add User</span>
+          </button>
+        </div>
+
+        <!-- Users Table -->
+        <div class="overflow-x-auto border rounded-lg dark:border-gray-700">
+          <table class="w-full text-left">
+            <thead class="bg-gray-50 dark:bg-gray-700 border-b dark:border-gray-600">
+              <tr>
+                <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">User</th>
+                <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Roles</th>
+                <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Status</th>
+                <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Last Login</th>
+                <th class="px-4 py-3 text-sm font-semibold text-gray-600 dark:text-gray-300">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y dark:divide-gray-700"></tbody>
+          </table>
+        </div>
+        <p id="noUsers" class="text-sm text-gray-400 mt-4 hidden">No users found.</p>
+
+        <!-- Pagination -->
+        <div class="flex items-center justify-between mt-4">
+          <span id="pageInfo" class="text-sm text-gray-500 dark:text-gray-400"></span>
+          <div class="flex space-x-1" id="paginationBtns"></div>
         </div>
       </div>
     </main>
   </div>
 
-  <!-- RBAC Permissions Modal -->
-  <div id="permissionsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-md">
-      <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">Module Permissions</h3>
-      <div class="space-y-3 text-gray-700 dark:text-gray-300">
-        <label class="flex items-center space-x-3"><input type="checkbox" class="form-checkbox" checked> Dashboard</label>
-        <label class="flex items-center space-x-3"><input type="checkbox" class="form-checkbox" checked> Data Processing</label>
-        <label class="flex items-center space-x-3"><input type="checkbox" class="form-checkbox"> User Management</label>
-        <label class="flex items-center space-x-3"><input type="checkbox" class="form-checkbox"> Settings</label>
-        <label class="flex items-center space-x-3"><input type="checkbox" class="form-checkbox"> Audit Logs</label>
-      </div>
-      <div class="mt-6 flex justify-end space-x-3">
-        <button onclick="closeModal('permissionsModal')" class="px-4 py-2 border rounded-lg dark:border-gray-600 dark:text-gray-300">Cancel</button>
-        <button class="px-4 py-2 bg-blue-800 text-white rounded-lg">Save Permissions</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Add/Edit User Modal -->
+  <!-- User Modal (Add/Edit) -->
   <div id="userModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-md">
-      <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">Add / Edit User</h3>
+      <h3 id="userModalTitle" class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">Add User</h3>
+      <input type="hidden" id="userId">
       <div class="space-y-4">
-        <input type="text" placeholder="Name" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
-        <input type="email" placeholder="Email" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
-        <select class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
-          <option>Administrator</option>
-          <option>User</option>
-          <option>Analyst</option>
-        </select>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Username</label>
+          <input type="text" id="username" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Email</label>
+          <input type="email" id="email" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">First Name</label>
+          <input type="text" id="firstName" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Last Name</label>
+          <input type="text" id="lastName" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Password</label>
+          <div class="relative">
+            <input type="password" id="password" class="mt-1 w-full px-3 py-2 pr-10 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+            <button type="button" onclick="togglePassword('password', this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+              <i data-lucide="eye" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <p class="text-xs text-gray-500 mt-1">Leave blank to keep current password when editing</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Roles</label>
+          <select id="roles" multiple class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" size="4">
+            <!-- Options populated by JS -->
+          </select>
+          <p class="text-xs text-gray-500 mt-1">Hold Ctrl to select multiple roles</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Status</label>
+          <select id="status" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
       </div>
       <div class="mt-6 flex justify-end space-x-3">
-        <button onclick="closeModal('userModal')" class="px-4 py-2 border rounded-lg dark:border-gray-600 dark:text-gray-300">Cancel</button>
-        <button class="px-4 py-2 bg-blue-800 text-white rounded-lg">Save</button>
+        <button onclick="closeUserModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 dark:text-gray-300">Cancel</button>
+        <button onclick="saveUser()" class="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700">Save</button>
       </div>
     </div>
   </div>
 
-  <script>
-    // Initialize Lucide icons
-    lucide.createIcons();
+  <!-- Permissions Modal -->
+  <div id="permissionsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-2xl">
+      <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4">User Permissions</h3>
+      <input type="hidden" id="permUserId">
+      <div id="permissionsList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+      <div class="mt-6 flex justify-end space-x-3">
+        <button onclick="closePermissionsModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 dark:text-gray-300">Cancel</button>
+        <button onclick="savePermissions()" class="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700">Save Permissions</button>
+      </div>
+    </div>
+  </div>
 
-    // Modal helper (placeholder for page-specific modals)
-    function openAddUserModal() { document.getElementById('userModal').classList.remove('hidden'); }
-    function openEditUserModal() { document.getElementById('userModal').classList.remove('hidden'); }
-    function openPermissionsModal() { document.getElementById('permissionsModal').classList.remove('hidden'); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-  </script>
+  <script src="../js/users.js"></script>
 </body>
 </html>

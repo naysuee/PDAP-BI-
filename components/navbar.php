@@ -12,6 +12,10 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
     ? ''
     : '/' . implode('/', array_map('rawurlencode', explode('/', $projectRelativePath)));
 }
+
+// Get current user
+require_once __DIR__ . '/../bridge/auth.php';
+$currentUser = current_user();
 ?>
 
 <!-- components/navbar.php -->
@@ -24,7 +28,7 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
     <h1 class="text-lg font-semibold text-blue-900 dark:text-gray-200" id="pageTitle">Dashboard</h1>
   </div>
 
-  <!-- Right: dark mode toggle + notification bell -->
+  <!-- Right: dark mode toggle + notification bell + user menu -->
   <div class="flex items-center space-x-4">
     <!-- Dark Mode Toggle -->
     <label for="darkModeToggle" class="relative inline-flex items-center cursor-pointer" title="Toggle Dark Mode">
@@ -53,25 +57,64 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
         <div class="px-4 py-2 text-xs text-center text-blue-600 border-t dark:border-gray-700 hover:underline cursor-pointer" id="seeAllNotifications">See all</div>
       </div>
     </div>
+
+    <!-- User Menu -->
+    <?php if ($currentUser): ?>
+    <div class="relative">
+      <button id="userMenuBtn" class="flex items-center space-x-2 text-blue-900 dark:text-gray-300 hover:text-blue-700 dark:hover:text-blue-400 focus:outline-none">
+        <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-gray-700 flex items-center justify-center">
+          <i data-lucide="user" class="w-5 h-5 text-blue-800 dark:text-blue-400"></i>
+        </div>
+        <span class="text-sm font-medium"><?= htmlspecialchars($currentUser['username']) ?></span>
+        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+      </button>
+
+      <!-- User dropdown -->
+      <div id="userDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 dark:border-gray-700 rounded-md shadow-lg py-2 z-50 border">
+        <a href="<?= htmlspecialchars($sidebarBaseUrl) ?>/USM/settings_profile.php" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <i data-lucide="user" class="w-4 h-4 inline mr-2"></i>Profile
+        </a>
+        <div class="border-t dark:border-gray-700 my-1"></div>
+        <a href="<?= htmlspecialchars($sidebarBaseUrl) ?>/logout.php" class="block px-4 py-2 text-sm text-red-600 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <i data-lucide="log-out" class="w-4 h-4 inline mr-2"></i>Logout
+        </a>
+      </div>
+    </div>
+    <?php endif; ?>
   </div>
 </header>
 
 <script>
   // Notification toggle
   const bell = document.getElementById('notificationBell');
-  const dropdown = document.getElementById('notificationDropdown');
+  const notificationDropdown = document.getElementById('notificationDropdown');
   bell.addEventListener('click', (e) => {
     e.stopPropagation();
-    dropdown.classList.toggle('hidden');
-    if (!dropdown.classList.contains('hidden')) {
+    notificationDropdown.classList.toggle('hidden');
+    if (!notificationDropdown.classList.contains('hidden')) {
       loadNotifications();
     }
   });
   document.addEventListener('click', (e) => {
-    if (!bell.contains(e.target) && !dropdown.contains(e.target)) {
-      dropdown.classList.add('hidden');
+    if (!bell.contains(e.target) && !notificationDropdown.contains(e.target)) {
+      notificationDropdown.classList.add('hidden');
     }
   });
+
+  // User menu toggle
+  const userMenuBtn = document.getElementById('userMenuBtn');
+  const userDropdown = document.getElementById('userDropdown');
+  if (userMenuBtn && userDropdown) {
+    userMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      userDropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!userMenuBtn.contains(e.target) && !userDropdown.contains(e.target)) {
+        userDropdown.classList.add('hidden');
+      }
+    });
+  }
 
   // Load notifications
   function loadNotifications() {
@@ -91,7 +134,6 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
               <div class="text-xs text-gray-400 mt-1">${n.created_at}</div>
             </div>
           `).join('');
-          // Mark as read on click
           list.querySelectorAll('[data-id]').forEach(el => {
             el.addEventListener('click', () => markNotificationRead(el.dataset.id));
           });
@@ -102,7 +144,6 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
       });
   }
 
-  // Mark single notification as read
   function markNotificationRead(id) {
     fetch('<?= htmlspecialchars($sidebarBaseUrl) ?>/API/notifications.php?action=mark_read', {
       method: 'POST',
@@ -114,7 +155,6 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
     });
   }
 
-  // Mark all as read
   document.getElementById('markAllReadBtn').addEventListener('click', () => {
     fetch('<?= htmlspecialchars($sidebarBaseUrl) ?>/API/notifications.php?action=mark_all_read', {
       method: 'POST',
@@ -126,7 +166,6 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
     });
   });
 
-  // Update unread count
   function updateUnreadCount() {
     fetch('<?= htmlspecialchars($sidebarBaseUrl) ?>/API/notifications.php?action=unread_count')
       .then(r => r.json())
@@ -139,9 +178,7 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
       .catch(() => {});
   }
 
-  // Initial load
   updateUnreadCount();
-  // Refresh unread count every 30 seconds
   setInterval(updateUnreadCount, 30000);
 </script>
 
@@ -149,6 +186,5 @@ if (!isset($sidebarBaseUrl) || $sidebarBaseUrl === '') {
 <script src="<?= htmlspecialchars($sidebarBaseUrl) ?>/js/sidebar.js"></script>
 <script src="<?= htmlspecialchars($sidebarBaseUrl) ?>/js/darkmode.js"></script>
 <script>
-  // Initialize Lucide icons AFTER the sidebar script runs
   lucide.createIcons();
 </script>
