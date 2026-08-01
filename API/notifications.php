@@ -55,19 +55,25 @@ function getJsonBody(): array {
 
 function handleList(): void {
     $user = current_user();
-    $limit = min((int)($_GET['limit'] ?? 10), 50);
+    $page = max(1, (int) ($_GET['page'] ?? 1));
+    $limit = min(max(1, (int)($_GET['limit'] ?? 10)), 50);
+    $offset = ($page - 1) * $limit;
+    $count = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :user_id OR user_id IS NULL');
+    $count->execute([':user_id' => $user['id'] ?? 0]);
+    $total = (int) $count->fetchColumn();
     $stmt = db()->prepare(
         'SELECT id, type, title, message, related_entity, related_id, is_read, created_at
          FROM notifications
          WHERE user_id = :user_id OR user_id IS NULL
          ORDER BY created_at DESC
-         LIMIT :limit'
+         LIMIT :limit OFFSET :offset'
     );
     $stmt->bindValue(':user_id', $user['id'] ?? 0, PDO::PARAM_INT);
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
     $stmt->execute();
     $notifications = $stmt->fetchAll();
-    echo json_encode(['success' => true, 'notifications' => $notifications]);
+    echo json_encode(['success' => true, 'notifications' => $notifications, 'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $total, 'total_pages' => max(1, (int) ceil($total / $limit))]]);
 }
 
 function handleUnreadCount(): void {

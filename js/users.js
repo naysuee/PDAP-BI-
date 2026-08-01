@@ -9,6 +9,8 @@
   let allRoles = [];
   let allPermissions = [];
 
+  const notify = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonColor: '#1e40af' });
+
   // DOM elements
   const searchInput = document.getElementById('searchInput');
   const statusFilter = document.getElementById('statusFilter');
@@ -69,7 +71,7 @@
       noUsers.classList.add('hidden');
       users.forEach(u => {
         const row = document.createElement('tr');
-        row.className = 'hover:bg-gray-50 dark:hover:bg-gray-700';
+        row.className = 'hover:bg-gray-50';
         const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username;
         const roleNames = (u.roles || []).map(rid => {
           const r = allRoles.find(x => x.id == rid);
@@ -79,22 +81,22 @@
         row.innerHTML = `
           <td class="px-4 py-3">
             <div class="flex items-center space-x-2">
-              <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-gray-600 flex items-center justify-center">
-                <i data-lucide="user" class="w-4 h-4 text-blue-800 dark:text-blue-400"></i>
+              <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                <i data-lucide="user" class="w-4 h-4 text-blue-800"></i>
               </div>
               <div>
-                <div class="font-medium text-gray-800 dark:text-gray-200">${escapeHtml(fullName)}</div>
+                <div class="font-medium text-gray-800">${escapeHtml(fullName)}</div>
                 <div class="text-xs text-gray-500">${escapeHtml(u.email)}</div>
               </div>
             </div>
           </td>
-          <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">${escapeHtml(roleNames)}</td>
+          <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(roleNames)}</td>
           <td class="px-4 py-3">
             <span class="px-2 py-1 text-xs rounded-full ${u.status === 'active' ? 'bg-green-100 text-green-800' : u.status === 'inactive' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}">
               ${u.status}
             </span>
           </td>
-          <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">${u.last_login || 'Never'}</td>
+          <td class="px-4 py-3 text-sm text-gray-500">${u.last_login || 'Never'}</td>
           <td class="px-4 py-3">
             <div class="flex items-center space-x-2">
               <button onclick="editUser(${u.id})" class="text-blue-600 hover:text-blue-800" title="Edit">
@@ -133,11 +135,11 @@
   function updatePagination(pagination) {
     pageInfo.textContent = `Page ${pagination.page} of ${pagination.total_pages} (${pagination.total} users)`;
     let html = '';
-    html += `<button ${pagination.page === 1 ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50" id="prevPage"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>`;
+    html += `<button ${pagination.page === 1 ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50" id="prevPage"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>`;
     for (let i = 1; i <= pagination.total_pages; i++) {
-      html += `<button class="px-3 py-1 border rounded dark:border-gray-600 ${i === pagination.page ? 'bg-blue-800 text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}" data-page="${i}">${i}</button>`;
+      html += `<button class="px-3 py-1 border rounded ${i === pagination.page ? 'bg-blue-800 text-white' : 'hover:bg-gray-100'}" data-page="${i}">${i}</button>`;
     }
-    html += `<button ${pagination.page === pagination.total_pages ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50" id="nextPage"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`;
+    html += `<button ${pagination.page === pagination.total_pages ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50" id="nextPage"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`;
     paginationBtns.innerHTML = html;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
@@ -175,6 +177,8 @@
     password.value = '';
     status.value = 'active';
     Array.from(roles.options).forEach(o => o.selected = false);
+    const employee = allRoles.find(r => r.name === 'employee');
+    if (employee) Array.from(roles.options).forEach(o => { o.selected = Number(o.value) === Number(employee.id); });
     password.required = true;
     userModal.classList.remove('hidden');
   };
@@ -197,7 +201,7 @@
       password.required = false;
       userModal.classList.remove('hidden');
     } catch (err) {
-      alert('Failed to load user: ' + err.message);
+      notify('error', 'Unable to load user', err.message);
     }
   };
 
@@ -218,13 +222,13 @@
       roles: selectedRoles
     };
 
-    if (!data.username || !data.email) {
-      alert('Username and email are required');
+    if (!data.first_name || !data.last_name || !data.username || !data.email || selectedRoles.length === 0) {
+      notify('warning', 'Required fields missing', 'First name, last name, username, email, and a role are required.');
       return;
     }
 
     if (!id && !data.password) {
-      alert('Password is required for new users');
+      notify('warning', 'Password required', 'Enter a password for the new user.');
       return;
     }
 
@@ -239,16 +243,17 @@
       });
       const result = await res.json();
       if (!result.success) throw new Error(result.error || 'Save failed');
-      alert(result.message);
+      await notify('success', id ? 'User updated' : 'User created', result.message);
       closeUserModal();
       loadUsers();
     } catch (err) {
-      alert('Save failed: ' + err.message);
+      notify('error', 'Save failed', err.message);
     }
   };
 
   window.deleteUser = async function(id) {
-    if (!confirm('Are you sure you want to delete this user?')) return;
+    const confirmation = await Swal.fire({ icon: 'warning', title: 'Delete user?', text: 'This action cannot be undone.', showCancelButton: true, confirmButtonText: 'Delete', confirmButtonColor: '#dc2626' });
+    if (!confirmation.isConfirmed) return;
     try {
       const res = await fetch(API_BASE + 'users.php?action=delete', {
         method: 'POST',
@@ -257,10 +262,10 @@
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Delete failed');
-      alert(data.message);
+      await notify('success', 'User deleted', data.message);
       loadUsers();
     } catch (err) {
-      alert('Delete failed: ' + err.message);
+      notify('error', 'Delete failed', err.message);
     }
   };
 
@@ -273,10 +278,10 @@
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Toggle failed');
-      alert(data.message);
+      await notify('success', 'Status updated', data.message);
       loadUsers();
     } catch (err) {
-      alert('Toggle failed: ' + err.message);
+      notify('error', 'Status update failed', err.message);
     }
   };
 
@@ -305,17 +310,17 @@
       permissionsList.innerHTML = permsData.permissions.map(p => {
         const checked = userPerms.includes(p.name) ? 'checked' : '';
         return `
-          <label class="flex items-center space-x-2 p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded">
+          <label class="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded">
             <input type="checkbox" value="${p.id}" ${checked} class="perm-checkbox">
             <div>
-              <div class="text-sm font-medium text-gray-700 dark:text-gray-300">${escapeHtml(p.name)}</div>
+              <div class="text-sm font-medium text-gray-700">${escapeHtml(p.name)}</div>
               <div class="text-xs text-gray-500">${escapeHtml(p.module)}</div>
             </div>
           </label>
         `;
       }).join('');
     } catch (err) {
-      alert('Failed to load permissions: ' + err.message);
+      notify('error', 'Unable to load permissions', err.message);
     }
   }
 
@@ -332,17 +337,18 @@
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Save failed');
-      alert(data.message);
+      await notify('success', 'Permissions updated', data.message);
       closePermissionsModal();
     } catch (err) {
-      alert('Save failed: ' + err.message);
+      notify('error', 'Save failed', err.message);
     }
   };
 
   // ---------- Helpers ----------
   function escapeHtml(text) {
-    const map = { '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#039;' };
-    return String(text).replace(/[&<>"']/g, m => map[m]);
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
   }
 
   // ---------- Event Listeners ----------

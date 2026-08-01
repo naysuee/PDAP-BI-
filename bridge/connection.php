@@ -42,6 +42,7 @@ function client_ip(): string {
 
 /**
  * Log a transaction into transaction_history and optionally create a notification.
+ * The module is inferred from the related_entity when not provided.
  */
 function log_transaction(
     string $actionType,
@@ -53,22 +54,27 @@ function log_transaction(
 ): void {
     try {
         $user = current_user();
+        $module = $metadata['_module'] ?? ($relatedEntity ?? 'system');
+        unset($metadata['_module']);
+
         $stmt = db()->prepare(
             'INSERT INTO transaction_history
-                (user_id, username, action_type, description, related_entity, related_name, status, metadata_json, ip_address)
+                (user_id, username, action_type, module, description, related_entity, related_name, status, metadata_json, ip_address, user_agent)
              VALUES
-                (:user_id, :username, :action_type, :description, :related_entity, :related_name, :status, :metadata, :ip)'
+                (:user_id, :username, :action_type, :module, :description, :related_entity, :related_name, :status, :metadata, :ip, :ua)'
         );
         $stmt->execute([
             ':user_id'       => $user['id'] ?? null,
             ':username'      => $user['username'] ?? null,
             ':action_type'   => $actionType,
+            ':module'        => $module,
             ':description'   => $description,
             ':related_entity'=> $relatedEntity,
             ':related_name'  => $relatedName,
             ':status'        => $status,
             ':metadata'      => json_encode($metadata),
             ':ip'            => client_ip(),
+            ':ua'            => $_SERVER['HTTP_USER_AGENT'] ?? null,
         ]);
     } catch (Throwable $e) {
         // Never let logging break the main flow
@@ -103,60 +109,6 @@ function create_notification(
     } catch (Throwable $e) {
         error_log('create_notification failed: ' . $e->getMessage());
     }
-}
-
-/**
- * Detect SQL parameters from SQL code.
- * Supports: :param_name, {{param_name}}, [param_name]
- * Returns array of unique parameter names.
- */
-function detect_sql_parameters(string $sql): array {
-    $params = [];
-    // Pattern 1: :param_name (e.g. :status_on_date)
-    preg_match_all('/:([a-zA-Z_][a-zA-Z0-9_]*)/', $sql, $m1);
-    foreach ($m1[1] as $p) {
-        if (!in_array($p, $params, true)) $params[] = $p;
-    }
-    // Pattern 2: {{param_name}}
-    preg_match_all('/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/', $sql, $m2);
-    foreach ($m2[1] as $p) {
-        if (!in_array($p, $params, true)) $params[] = $p;
-    }
-    // Pattern 3: [param_name]
-    preg_match_all('/\[\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\]/', $sql, $m3);
-    foreach ($m3[1] as $p) {
-        if (!in_array($p, $params, true)) $params[] = $p;
-    }
-    return $params;
-}
-
-/**
- * Infer a parameter type from its name.
- */
-function infer_param_type(string $name): string {
-    $lower = strtolower($name);
-    if (str_contains($lower, 'date')) return 'date';
-    if (str_contains($lower, 'month')) return 'month';
-    if (str_contains($lower, 'status')) return 'select';
-    if (str_contains($lower, 'count') || str_contains($lower, 'num') || str_contains($lower, 'id')) return 'number';
-    return 'text';
-}
-
-/**
- * Replace parameter placeholders in SQL with provided values.
- * Supports :param, {{param}}, [param]
- */
-function replace_sql_parameters(string $sql, array $values): string {
-    foreach ($values as $key => $val) {
-        $val = (string)$val;
-        // :param
-        $sql = preg_replace('/:' . preg_quote($key, '/') . '\b/', $val, $sql);
-        // {{param}}
-        $sql = str_replace('{{' . $key . '}}', $val, $sql);
-        // [param]
-        $sql = str_replace('[' . $key . ']', $val, $sql);
-    }
-    return $sql;
 }
 
 /**

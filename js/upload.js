@@ -3,12 +3,13 @@
 (function() {
   'use strict';
 
-  const API_BASE = '../API/';
+  const API_BASE = '/PDAP-BI/API/';
   const TXN_PAGE_SIZE = 10;
   let currentScriptId = null;
-  let currentFileId = null;
-  let detectedParams = [];
   let txnPage = 1;
+  const notify = (icon, title, text) => window.Swal
+    ? Swal.fire({ icon, title, text, confirmButtonColor: '#1e40af' })
+    : console[icon === 'error' ? 'error' : 'log'](`${title}: ${text}`);
 
   // DOM elements
   const scriptSelect = document.getElementById('scriptSelect');
@@ -22,8 +23,6 @@
   const statusMessage = document.getElementById('statusMessage');
   const resultsContainer = document.getElementById('resultsContainer');
   const resultsContent = document.getElementById('resultsContent');
-  const paramsSection = document.getElementById('paramsSection');
-  const paramsContainer = document.getElementById('paramsContainer');
   const loadingOverlay = document.getElementById('loadingOverlay');
   const loadingText = document.getElementById('loadingText');
 
@@ -58,6 +57,11 @@
         opt.textContent = s.name + (s.status === 'disabled' ? ' (disabled)' : '');
         scriptSelect.appendChild(opt);
       });
+      const requestedId = new URLSearchParams(window.location.search).get('script_id');
+      if (requestedId && [...scriptSelect.options].some(option => option.value === requestedId)) {
+        scriptSelect.value = requestedId;
+        scriptSelect.dispatchEvent(new Event('change'));
+      }
     } catch (err) {
       console.error('loadScripts error:', err);
     }
@@ -68,91 +72,17 @@
     const id = scriptSelect.value;
     if (!id) {
       sqlEditor.value = '';
-      paramsSection.classList.add('hidden');
       currentScriptId = null;
       return;
     }
-    currentScriptId = parseInt(id);
-    currentFileId = null;
+    currentScriptId = id;
     try {
       const res = await fetch(API_BASE + 'scripts.php?action=get&id=' + id);
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load script');
-      sqlEditor.value = data.script.sql_code;
-      detectedParams = data.script.parameters || [];
-      renderParams();
+      sqlEditor.value = data.script.generated_sql || data.script.sql_code;
     } catch (err) {
-      alert('Failed to load script: ' + err.message);
-    }
-  });
-
-  // ---------- Parameter Detection & Rendering ----------
-  function detectParams(sql) {
-    const params = [];
-    const patterns = [
-      /:([a-zA-Z_][a-zA-Z0-9_]*)/g,
-      /\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g,
-      /\[\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\]/g
-    ];
-    patterns.forEach(re => {
-      let m;
-      while ((m = re.exec(sql)) !== null) {
-        if (!params.includes(m[1])) params.push(m[1]);
-      }
-    });
-    return params;
-  }
-
-  function inferType(name) {
-    const lower = name.toLowerCase();
-    if (lower.includes('date')) return 'date';
-    if (lower.includes('month')) return 'month';
-    if (lower.includes('status')) return 'select';
-    if (lower.includes('count') || lower.includes('num') || lower.includes('id')) return 'number';
-    return 'text';
-  }
-
-  function renderParams() {
-    paramsContainer.innerHTML = '';
-    if (detectedParams.length === 0) {
-      paramsSection.classList.add('hidden');
-      return;
-    }
-    paramsSection.classList.remove('hidden');
-    detectedParams.forEach(p => {
-      const name = typeof p === 'string' ? p : p.name;
-      const type = typeof p === 'string' ? inferType(p) : (p.type || inferType(p.name));
-      const label = typeof p === 'string' ? name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : (p.label || p.name.replace(/_/g, ' '));
-
-      const div = document.createElement('div');
-      div.innerHTML = `
-        <label class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">${label}</label>
-        ${type === 'select'
-          ? `<select data-param="${name}" class="param-input w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
-               <option value="">-- Select --</option>
-               <option value="on">on</option>
-               <option value="off">off</option>
-               <option value="hei">hei</option>
-             </select>`
-          : type === 'date'
-          ? `<input type="date" data-param="${name}" class="param-input w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">`
-          : type === 'month'
-          ? `<input type="month" data-param="${name}" class="param-input w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">`
-          : type === 'number'
-          ? `<input type="number" data-param="${name}" class="param-input w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">`
-          : `<input type="text" data-param="${name}" class="param-input w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Enter ${name}">`
-        }
-      `;
-      paramsContainer.appendChild(div);
-    });
-  }
-
-  // Re-detect params as user types SQL
-  sqlEditor.addEventListener('input', () => {
-    if (!currentScriptId) {
-      const params = detectParams(sqlEditor.value);
-      detectedParams = params;
-      renderParams();
+      notify('error', 'Failed to load script', err.message);
     }
   });
 
@@ -160,16 +90,9 @@
   generateBtn.addEventListener('click', async () => {
     const sql = sqlEditor.value.trim();
     if (!sql) {
-      alert('Please enter SQL code first.');
+      notify('warning', 'SQL required', 'Please enter SQL code first.');
       return;
     }
-
-    // Collect parameter values
-    const params = {};
-    document.querySelectorAll('.param-input').forEach(input => {
-      const name = input.dataset.param;
-      params[name] = input.value;
-    });
 
     showLoading('Generating SQL...');
     try {
@@ -177,20 +100,16 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          script_id: currentScriptId,
-          file_id: currentFileId,
-          sql_code: currentScriptId ? undefined : sql,
-          parameters: params
+          script_id: currentScriptId || undefined,
+          sql_code: currentScriptId ? undefined : sql
         })
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Generation failed');
       sqlEditor.value = data.generated_sql;
-      // Clear params section after generation
-      paramsSection.classList.add('hidden');
-      alert('SQL generated successfully!');
+      notify('success', 'SQL generated', data.message || 'SQL generated successfully.');
     } catch (err) {
-      alert('Generation failed: ' + err.message);
+      notify('error', 'Generation failed', err.message);
     } finally {
       hideLoading();
     }
@@ -200,7 +119,7 @@
   testBtn.addEventListener('click', async () => {
     const sql = sqlEditor.value.trim();
     if (!sql) {
-      alert('Please enter SQL code first.');
+      notify('warning', 'SQL required', 'Please enter SQL code first.');
       return;
     }
 
@@ -212,8 +131,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sql_code: sql,
-          script_id: currentScriptId,
-          file_id: currentFileId
+          script_id: currentScriptId || undefined
         })
       });
       const data = await res.json();
@@ -221,18 +139,18 @@
 
       resultsContainer.classList.remove('hidden');
       if (data.result.type === 'select') {
-        let html = `<div class="flex items-center space-x-2 text-green-700 dark:text-green-400 mb-2">
+        let html = `<div class="flex items-center space-x-2 text-green-700 mb-2">
           <i data-lucide="check-circle" class="w-5 h-5"></i>
           <span class="font-medium">Query executed successfully. ${data.result.row_count} row(s) returned.</span>
         </div>`;
         if (data.result.columns.length > 0) {
           html += `<div class="overflow-x-auto border rounded-lg">
             <table class="w-full text-left text-xs">
-              <thead class="bg-gray-50 dark:bg-gray-700">
-                <tr>${data.result.columns.map(c => `<th class="px-3 py-2 font-semibold text-gray-600 dark:text-gray-300">${c}</th>`).join('')}</tr>
+              <thead class="bg-gray-50">
+                <tr>${data.result.columns.map(c => `<th class="px-3 py-2 font-semibold text-gray-600">${c}</th>`).join('')}</tr>
               </thead>
-              <tbody class="divide-y dark:divide-gray-700">
-                ${data.result.rows.slice(0, 50).map(row => `<tr>${data.result.columns.map(c => `<td class="px-3 py-2 text-gray-700 dark:text-gray-300">${row[c] ?? ''}</td>`).join('')}</tr>`).join('')}
+              <tbody class="divide-y">
+                ${data.result.rows.slice(0, 50).map(row => `<tr>${data.result.columns.map(c => `<td class="px-3 py-2 text-gray-700">${row[c] ?? ''}</td>`).join('')}</tr>`).join('')}
               </tbody>
             </table>
           </div>`;
@@ -242,7 +160,7 @@
         }
         resultsContent.innerHTML = html;
       } else {
-        resultsContent.innerHTML = `<div class="flex items-center space-x-2 text-green-700 dark:text-green-400">
+        resultsContent.innerHTML = `<div class="flex items-center space-x-2 text-green-700">
           <i data-lucide="check-circle" class="w-5 h-5"></i>
           <span class="font-medium">Query executed successfully. ${data.result.row_count} row(s) affected.</span>
         </div>`;
@@ -250,7 +168,7 @@
       if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (err) {
       resultsContainer.classList.remove('hidden');
-      resultsContent.innerHTML = `<div class="flex items-center space-x-2 text-red-600 dark:text-red-400">
+      resultsContent.innerHTML = `<div class="flex items-center space-x-2 text-red-600">
         <i data-lucide="alert-circle" class="w-5 h-5"></i>
         <span class="font-medium">${err.message}</span>
       </div>`;
@@ -266,8 +184,6 @@
   clearBtn.addEventListener('click', () => {
     sqlEditor.value = '';
     resultsContainer.classList.add('hidden');
-    paramsSection.classList.add('hidden');
-    detectedParams = [];
     currentScriptId = null;
     scriptSelect.value = '';
   });
@@ -280,12 +196,8 @@
     const reader = new FileReader();
     reader.onload = (evt) => {
       sqlEditor.value = evt.target.result;
-      // Detect params from imported SQL
-      const params = detectParams(sqlEditor.value);
-      detectedParams = params;
-      renderParams();
       currentScriptId = null;
-      alert('SQL imported successfully!');
+      notify('success', 'SQL imported', 'SQL imported successfully.');
     };
     reader.readAsText(file);
     importFileInput.value = '';
@@ -295,7 +207,7 @@
   exportBtn.addEventListener('click', () => {
     const sql = sqlEditor.value.trim();
     if (!sql) {
-      alert('No SQL to export.');
+      notify('warning', 'Nothing to export', 'No SQL is available to export.');
       return;
     }
     const blob = new Blob([sql], { type: 'text/sql' });
@@ -329,16 +241,16 @@
         noTxn.classList.add('hidden');
         data.transactions.forEach(t => {
           const row = document.createElement('tr');
-          row.className = 'hover:bg-gray-50 dark:hover:bg-gray-700';
+          row.className = 'hover:bg-gray-50';
           row.innerHTML = `
-            <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">${t.id}</td>
-            <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">${t.username || 'System'}</td>
-            <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">${t.action_type}</td>
-            <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 max-w-xs truncate" title="${t.description || ''}">${t.description || ''}</td>
+            <td class="px-4 py-2 text-sm text-gray-600">${t.id}</td>
+            <td class="px-4 py-2 text-sm text-gray-600">${t.username || 'System'}</td>
+            <td class="px-4 py-2 text-sm text-gray-600">${t.action_type}</td>
+            <td class="px-4 py-2 text-sm text-gray-600 max-w-xs truncate" title="${t.description || ''}">${t.description || ''}</td>
             <td class="px-4 py-2">
               <span class="px-2 py-1 rounded-full text-xs ${t.status === 'success' ? 'bg-green-100 text-green-800' : t.status === 'failed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}">${t.status}</span>
             </td>
-            <td class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">${t.created_at}</td>
+            <td class="px-4 py-2 text-sm text-gray-500">${t.created_at}</td>
           `;
           txnBody.appendChild(row);
         });
@@ -347,11 +259,11 @@
       // Pagination
       txnPageInfo.textContent = `Page ${data.pagination.page} of ${data.pagination.total_pages} (${data.pagination.total} records)`;
       let html = '';
-      html += `<button ${data.pagination.page === 1 ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50" id="txnPrevPage"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>`;
+      html += `<button ${data.pagination.page === 1 ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50" id="txnPrevPage"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>`;
       for (let i = 1; i <= data.pagination.total_pages; i++) {
-        html += `<button class="px-3 py-1 border rounded dark:border-gray-600 ${i === data.pagination.page ? 'bg-blue-800 text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}" data-txn-page="${i}">${i}</button>`;
+        html += `<button class="px-3 py-1 border rounded ${i === data.pagination.page ? 'bg-blue-800 text-white' : 'hover:bg-gray-100'}" data-txn-page="${i}">${i}</button>`;
       }
-      html += `<button ${data.pagination.page === data.pagination.total_pages ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50" id="txnNextPage"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`;
+      html += `<button ${data.pagination.page === data.pagination.total_pages ? 'disabled' : ''} class="px-3 py-1 border rounded hover:bg-gray-100 disabled:opacity-50" id="txnNextPage"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`;
       txnPaginationBtns.innerHTML = html;
       if (typeof lucide !== 'undefined') lucide.createIcons();
 

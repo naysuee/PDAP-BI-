@@ -73,7 +73,6 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login - DataPrep</title>
-  <?php include __DIR__ . '/components/theme-init.php'; ?>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -83,11 +82,11 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
   </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4">
-  <div class="max-w-md w-full bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8">
+  <div class="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
     <div class="text-center mb-8">
       <i data-lucide="database" class="w-12 h-12 mx-auto mb-4" style="color: <?= htmlspecialchars($loginPrimary) ?>"></i>
-      <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100">DataPrep</h1>
-      <p class="text-gray-600 dark:text-gray-400 mt-2">Sign in to your account</p>
+      <h1 class="text-3xl font-bold text-gray-900">DataPrep</h1>
+      <p class="text-gray-600 mt-2">Sign in to your account</p>
     </div>
 
     <?php if (!empty($error)): ?>
@@ -103,10 +102,10 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
       <!-- 2FA Form -->
       <form method="POST" action="">
                 <div class="mb-4">
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password</label>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
                   <div class="relative">
-                    <input type="password" id="loginPassword" name="password" class="w-full px-3 py-2 pr-10 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Enter your password" required>
-                    <button type="button" onclick="togglePassword('loginPassword', this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                    <input type="password" id="loginPassword" name="password" class="w-full px-3 py-2 pr-10 border rounded-lg" placeholder="Enter your password" required>
+                    <button type="button" onclick="togglePassword('loginPassword', this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
                       <i data-lucide="eye" class="w-5 h-5"></i>
                     </button>
                   </div>
@@ -117,14 +116,14 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
       <!-- Login Form -->
       <form method="POST" action="">
         <div class="mb-4">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Username or Email</label>
-          <input type="text" name="username" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Enter username or email" required autofocus>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Username or Email</label>
+          <input type="text" name="username" class="w-full px-3 py-2 border rounded-lg" placeholder="Enter username or email" required autofocus>
         </div>
         <div class="mb-4">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password</label>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
           <div class="relative">
-            <input type="password" id="loginPasswordMain" name="password" class="w-full px-3 py-2 pr-10 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" placeholder="Enter password" required>
-            <button type="button" onclick="togglePassword('loginPasswordMain', this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+            <input type="password" id="loginPasswordMain" name="password" class="w-full px-3 py-2 pr-10 border rounded-lg" placeholder="Enter password" required>
+            <button type="button" onclick="togglePassword('loginPasswordMain', this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </button>
           </div>
@@ -132,7 +131,7 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
         <div class="mb-6 flex items-center justify-between">
           <label class="flex items-center">
             <input type="checkbox" name="remember" class="mr-2">
-            <span class="text-sm text-gray-700 dark:text-gray-300">Remember Me</span>
+            <span class="text-sm text-gray-700">Remember Me</span>
           </label>
           <a href="forgot_password.php" class="text-sm text-blue-600 hover:underline">Forgot password?</a>
         </div>
@@ -140,7 +139,7 @@ $loginSecondary = get_ui_setting('login_secondary', '#3b82f6');
       </form>
     <?php endif; ?>
 
-    <div class="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+    <div class="mt-6 text-center text-sm text-gray-600">
       <p>Default: admin / admin123</p>
     </div>
   </div>

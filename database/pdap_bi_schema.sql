@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS `transaction_history` (
   `action_type` VARCHAR(50) NOT NULL,
   `module` VARCHAR(100) DEFAULT NULL,
   `description` TEXT DEFAULT NULL,
+  `related_entity` VARCHAR(100) DEFAULT NULL,
+  `related_name` VARCHAR(255) DEFAULT NULL,
   `status` ENUM('success','failed','pending') NOT NULL DEFAULT 'success',
   `ip_address` VARCHAR(45) DEFAULT NULL,
   `user_agent` TEXT DEFAULT NULL,

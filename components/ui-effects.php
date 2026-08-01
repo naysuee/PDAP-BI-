@@ -1,3 +1,4 @@
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <style>
   html { scroll-behavior: smooth; }
   body { transition: background-color .25s ease, color .25s ease; }

@@ -161,9 +161,9 @@ function handleCreate(): void {
     $roles = $data['roles'] ?? ['employee'];
     $status = $data['status'] ?? 'active';
     
-    if ($username === '' || $email === '' || $password === '') {
+    if ($username === '' || $email === '' || $password === '' || $firstName === '' || $lastName === '') {
         http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Username, email, and password are required']);
+        echo json_encode(['success' => false, 'error' => 'First name, last name, username, email, password, and role are required.']);
         return;
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6 || !in_array($status, ['active', 'inactive', 'suspended'], true)) {
@@ -185,35 +185,43 @@ function handleCreate(): void {
         return;
     }
     
-    $stmt = db()->prepare('SELECT id FROM users WHERE username = :username OR email = :email');
+    $stmt = db()->prepare('SELECT username, email FROM users WHERE username = :username OR email = :email LIMIT 1');
     $stmt->execute([':username' => $username, ':email' => $email]);
-    if ($stmt->fetch()) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Username or email already exists']);
+    if ($duplicate = $stmt->fetch()) {
+        http_response_code(409);
+        $message = strcasecmp($duplicate['username'], $username) === 0
+            ? 'That username is already in use.'
+            : 'That email address is already in use.';
+        echo json_encode(['success' => false, 'error' => $message]);
         return;
     }
     
     $passwordHash = hash_password($password);
     
-    $stmt = db()->prepare('
-        INSERT INTO users (username, email, password_hash, first_name, last_name, status)
-        VALUES (:username, :email, :password_hash, :first_name, :last_name, :status)
-    ');
-    $stmt->execute([
-        ':username' => $username,
-        ':email' => $email,
-        ':password_hash' => $passwordHash,
-        ':first_name' => $firstName,
-        ':last_name' => $lastName,
-        ':status' => $status
-    ]);
-    
-    $userId = (int)db()->lastInsertId();
-    
-    // Assign roles
-    foreach ($roles as $roleId) {
-        $stmt = db()->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:user_id, :role_id)');
-        $stmt->execute([':user_id' => $userId, ':role_id' => (int)$roleId]);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('
+            INSERT INTO users (username, email, password_hash, first_name, last_name, status)
+            VALUES (:username, :email, :password_hash, :first_name, :last_name, :status)
+        ');
+        $stmt->execute([
+            ':username' => $username,
+            ':email' => $email,
+            ':password_hash' => $passwordHash,
+            ':first_name' => $firstName,
+            ':last_name' => $lastName,
+            ':status' => $status
+        ]);
+        $userId = (int)$pdo->lastInsertId();
+        $roleInsert = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:user_id, :role_id)');
+        foreach ($roles as $roleId) {
+            $roleInsert->execute([':user_id' => $userId, ':role_id' => $roleId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
     }
     
     log_transaction('user_create', 'User created: ' . $username, 'success', 'user', $username, ['user_id' => $userId]);
@@ -418,6 +426,11 @@ function handleLoginHistory(): void {
     $userId = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
     $page = max(1, (int)($_GET['page'] ?? 1));
     $limit = min(max(1, (int)($_GET['limit'] ?? 10)), 100);
+    $search = trim($_GET['search'] ?? '');
+    $actionType = trim($_GET['action_type'] ?? '');
+    $status = trim($_GET['status'] ?? '');
+    $dateFrom = trim($_GET['date_from'] ?? '');
+    $dateTo = trim($_GET['date_to'] ?? '');
     
     $where = [];
     $params = [];
@@ -425,6 +438,26 @@ function handleLoginHistory(): void {
     if ($userId > 0) {
         $where[] = 'user_id = :user_id';
         $params[':user_id'] = $userId;
+    }
+    if ($search !== '') {
+        $where[] = 'username LIKE :search';
+        $params[':search'] = '%' . $search . '%';
+    }
+    if ($actionType !== '') {
+        $where[] = 'action = :action_type';
+        $params[':action_type'] = $actionType;
+    }
+    if ($status !== '') {
+        $where[] = 'status = :status';
+        $params[':status'] = $status;
+    }
+    if ($dateFrom !== '') {
+        $where[] = 'DATE(created_at) >= :date_from';
+        $params[':date_from'] = $dateFrom;
+    }
+    if ($dateTo !== '') {
+        $where[] = 'DATE(created_at) <= :date_to';
+        $params[':date_to'] = $dateTo;
     }
     
     $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';

@@ -8,6 +8,7 @@
  * GRANT, REVOKE, RENAME unless explicitly allowed via config.
  */
 require_once __DIR__ . '/sql_api_auth.php';
+require_once __DIR__ . '/../bridge/sql_json_storage.php';
 
 header('Content-Type: application/json');
 require_sql_api_access();
@@ -25,8 +26,7 @@ if (!is_array($data)) {
 }
 
 $sqlCode = trim($data['sql_code'] ?? '');
-$scriptId = (int)($data['script_id'] ?? 0);
-$fileId   = (int)($data['file_id'] ?? 0);
+$scriptId = trim((string)($data['script_id'] ?? $data['file_id'] ?? ''));
 
 if ($sqlCode === '') {
     http_response_code(400);
@@ -46,16 +46,15 @@ if (!$safe) {
 
 // Determine related name for logging
 $relatedName = 'Manual SQL';
-if ($scriptId > 0) {
-    $stmt = db()->prepare('SELECT name FROM sql_scripts WHERE id = :id');
-    $stmt->execute([':id' => $scriptId]);
-    $s = $stmt->fetch();
-    $relatedName = $s['name'] ?? 'Script #' . $scriptId;
-} elseif ($fileId > 0) {
-    $stmt = db()->prepare('SELECT original_name FROM uploaded_sql_files WHERE id = :id');
-    $stmt->execute([':id' => $fileId]);
-    $f = $stmt->fetch();
-    $relatedName = $f['original_name'] ?? 'File #' . $fileId;
+if ($scriptId !== '') {
+    try {
+        $script = read_sql_script($scriptId);
+        $relatedName = $script['script_name'] ?? 'SQL script';
+    } catch (InvalidArgumentException $e) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Invalid SQL script ID']);
+        exit;
+    }
 }
 
 // Execute the SQL safely (read-only queries only)
@@ -83,8 +82,8 @@ try {
         ];
     }
 
-    log_transaction('sql_test', 'SQL test succeeded for: ' . $relatedName, 'success', 'sql_test', $relatedName, ['script_id' => $scriptId, 'file_id' => $fileId]);
-    create_notification('sql_test_success', 'SQL Test Successful', 'SQL test completed successfully for "' . $relatedName . '".', 'sql_test', $scriptId ?: $fileId);
+    log_transaction('SQL_TEST', 'SQL test succeeded for: ' . $relatedName, 'success', 'sql_test', $relatedName, ['script_id' => $scriptId]);
+    create_notification('sql_test_success', 'SQL Test Successful', 'SQL test completed successfully for "' . $relatedName . '".', 'sql_test');
 
     echo json_encode([
         'success' => true,
@@ -92,8 +91,8 @@ try {
         'result'  => $result,
     ]);
 } catch (PDOException $e) {
-    log_transaction('sql_test', 'SQL test failed for: ' . $relatedName . ' - ' . $e->getMessage(), 'failed', 'sql_test', $relatedName, ['error' => $e->getMessage()]);
-    create_notification('sql_test_failed', 'SQL Test Failed', 'SQL test failed for "' . $relatedName . '": ' . $e->getMessage(), 'sql_test', $scriptId ?: $fileId);
+    log_transaction('SQL_TEST', 'SQL test failed for: ' . $relatedName . ' - ' . $e->getMessage(), 'failed', 'sql_test', $relatedName, ['script_id' => $scriptId, 'error' => $e->getMessage()]);
+    create_notification('sql_test_failed', 'SQL Test Failed', 'SQL test failed for "' . $relatedName . '": ' . $e->getMessage(), 'sql_test');
 
     http_response_code(400);
     echo json_encode([

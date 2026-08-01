@@ -67,7 +67,7 @@ function current_user(): ?array {
         $user = $stmt->fetch();
         
         if ($user) {
-            // Get role from user_roles table if it exists, otherwise from users.role column
+            // Roles are assigned through the roles + user_roles tables.
             $user['role'] = get_user_primary_role($user['id']);
         }
         return $user ?: null;
@@ -77,15 +77,16 @@ function current_user(): ?array {
 
 // ---- Get User Primary Role ----
 function get_user_primary_role(int $userId): string {
-    $stmt = db()->prepare('
+    $stmt = db()->prepare("
         SELECT r.name FROM roles r
         INNER JOIN user_roles ur ON r.id = ur.role_id
         WHERE ur.user_id = :user_id
+        ORDER BY FIELD(LOWER(REPLACE(r.name, ' ', '_')), 'super_admin', 'admin', 'employee'), r.id
         LIMIT 1
-    ');
+    ");
     $stmt->execute([':user_id' => $userId]);
     $role = $stmt->fetch();
-    return $role ? $role['name'] : 'employee';
+    return $role ? strtolower(str_replace(' ', '_', $role['name'])) : 'employee';
 }
 
 // ---- Check if Authenticated ----
@@ -433,6 +434,67 @@ function set_ui_setting(string $key, string $value, ?int $updatedBy = null): voi
         ':key' => $key,
         ':value' => $value,
         ':updated_by' => $updatedBy
+    ]);
+}
+
+// ---- Get All UI Settings ----
+function get_all_ui_settings(): array {
+    static $cache = null;
+    if ($cache === null) {
+        $stmt = db()->query('SELECT setting_key, setting_value FROM system_ui_settings');
+        $cache = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $cache[$row['setting_key']] = $row['setting_value'];
+        }
+    }
+    return $cache;
+}
+
+// ---- Get User Preference ----
+function get_user_preference(int $userId, string $key, string $default = ''): string {
+    static $cache = [];
+    $cacheKey = $userId . ':' . $key;
+    if (array_key_exists($cacheKey, $cache)) {
+        return $cache[$cacheKey];
+    }
+    try {
+        $stmt = db()->prepare('SELECT preference_value FROM user_preferences WHERE user_id = :user_id AND preference_key = :key');
+        $stmt->execute([':user_id' => $userId, ':key' => $key]);
+        $row = $stmt->fetch();
+        $value = $row ? (string)$row['preference_value'] : $default;
+        $cache[$cacheKey] = $value;
+        return $value;
+    } catch (Throwable $e) {
+        return $default;
+    }
+}
+
+// ---- Get All User Preferences ----
+function get_all_user_preferences(int $userId): array {
+    try {
+        $stmt = db()->prepare('SELECT preference_key, preference_value FROM user_preferences WHERE user_id = :user_id');
+        $stmt->execute([':user_id' => $userId]);
+        $prefs = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $prefs[$row['preference_key']] = $row['preference_value'];
+        }
+        return $prefs;
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+// ---- Set User Preference ----
+function set_user_preference(int $userId, string $key, string $value): void {
+    $stmt = db()->prepare('
+        INSERT INTO user_preferences (user_id, preference_key, preference_value)
+        VALUES (:user_id, :key, :value)
+        ON DUPLICATE KEY UPDATE preference_value = :value, updated_at = NOW()
+    ');
+    $stmt->execute([
+        ':user_id' => $userId,
+        ':key' => $key,
+        ':value' => $value
     ]);
 }
 

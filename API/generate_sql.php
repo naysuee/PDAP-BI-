@@ -1,8 +1,8 @@
 <?php
 /**
  * API/generate_sql.php
- * Generates final SQL by replacing parameter placeholders with user values.
- * POST JSON: { script_id?, file_id?, sql_code?, parameters: { name: value } }
+ * Generates final SQL by applying validated filters for detected database tables.
+ * POST JSON: { script_id?, sql_code?, filters: [{table,column,operator,value,end_value?}], preview? }
  */
 require_once __DIR__ . '/sql_api_auth.php';
 require_once __DIR__ . '/../bridge/sql_json_storage.php';
@@ -24,7 +24,7 @@ if (!is_array($data)) {
 
 $scriptId = (string)($data['script_id'] ?? $data['file_id'] ?? '');
 $sqlCode  = trim($data['sql_code'] ?? '');
-$params   = $data['parameters'] ?? [];
+$filters  = is_array($data['filters'] ?? null) ? $data['filters'] : [];
 
 // Resolve SQL code from script or file if not provided directly
 if ($sqlCode === '') {
@@ -53,48 +53,32 @@ if ($sqlCode === '') {
     $relatedEntity = 'manual';
 }
 
-// Detect parameters in the SQL
-$detectedParams = detect_sql_parameters($sqlCode);
-
-// Check for missing required parameters
-$missing = [];
-foreach ($detectedParams as $p) {
-    if (!isset($params[$p]) || trim((string)$params[$p]) === '') {
-        $missing[] = $p;
-    }
-}
-if (!empty($missing)) {
+try {
+    $tables = isset($script) ? ($script['tables'] ?? []) : analyse_sql_metadata($sqlCode);
+    $outputs = isset($script) ? ($script['output_columns'] ?? detect_select_output_columns($sqlCode, $tables)) : detect_select_output_columns($sqlCode, $tables);
+    $generatedSql = apply_sql_filters($sqlCode, $tables, $filters, $outputs);
+} catch (InvalidArgumentException $e) {
     http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'error' => 'Missing required parameters: ' . implode(', ', $missing),
-        'missing' => $missing,
-    ]);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
     exit;
 }
 
-// Replace parameters
-$generatedSql = replace_sql_parameters($sqlCode, $params);
-
-// Persist the latest parameter values in the JSON record; SQL is never executed here.
-if ($scriptId !== '' && isset($script)) {
-    foreach ($script['parameters'] as &$parameter) {
-        if (array_key_exists($parameter['name'], $params)) {
-            $parameter['value'] = $params[$parameter['name']];
-        }
-    }
-    unset($parameter);
+if ($scriptId !== '' && isset($script) && empty($data['preview'])) {
+    $script['configuration'] = ['filters' => $filters];
+    $script['last_generated_sql'] = $generatedSql;
     $script['updated_at'] = gmdate('c');
     write_sql_script($script);
 }
 
 // Log transaction + notification
-log_transaction('SQL_GENERATE', 'SQL generated for: ' . $relatedName, 'success', $relatedEntity, $relatedName, ['script_id' => $scriptId]);
-create_notification('sql_generate', 'SQL Generated', 'SQL was generated for "' . $relatedName . '".', $relatedEntity, null);
+if (empty($data['preview'])) {
+    log_transaction('SQL_GENERATE', 'SQL generated for: ' . $relatedName, 'success', $relatedEntity, $relatedName, ['script_id' => $scriptId, 'filters' => $filters]);
+    create_notification('sql_generate', 'SQL Generated', 'SQL was generated for "' . $relatedName . '".', $relatedEntity, null);
+}
 
 echo json_encode([
     'success' => true,
     'message' => 'SQL generated successfully',
     'generated_sql' => $generatedSql,
-    'parameters' => $detectedParams,
+    'filters' => $filters,
 ]);

@@ -30,6 +30,13 @@ try {
         $script['id'] = $script['script_id'];
         $script['name'] = $script['script_name'];
         $script['sql_code'] = $script['sql_content'];
+        $script['generated_sql'] = $script['last_generated_sql'] ?? null;
+        // Ensure tables are present
+        if (!isset($script['tables'])) {
+            $script['tables'] = analyse_sql_metadata((string) $script['sql_content']);
+            $script['table_count'] = count($script['tables']);
+        }
+        if (!isset($script['output_columns'])) $script['output_columns'] = detect_select_output_columns((string) $script['sql_content'], $script['tables']);
         echo json_encode(['success' => true, 'script' => $script]); exit;
     }
 
@@ -45,12 +52,22 @@ try {
         $script['status'] = 'active';
         write_sql_script($script);
         log_transaction('SQL_PARSE_SUCCESS', 'SQL script created: ' . $name, 'success', 'sql_script', $name, ['script_id' => $script['script_id']]);
-        echo json_encode(['success' => true, 'message' => 'Script created successfully.', 'id' => $script['script_id'], 'parameters' => $script['parameters']]); exit;
+        log_transaction('SQL_TABLE_DETECTION', 'Detected ' . count($script['tables']) . ' table(s) in: ' . $name, 'success', 'sql_script', $name, ['script_id' => $script['script_id'], 'tables' => array_column($script['tables'], 'full_reference')]);
+        echo json_encode(['success' => true, 'message' => 'Script created successfully.', 'id' => $script['script_id'], 'tables' => $script['tables'], 'table_count' => $script['table_count']]); exit;
     }
 
     $id = (string) ($data['id'] ?? '');
     $script = read_sql_script($id);
     if (!$script) scripts_fail(404, 'SQL script not found.');
+    if ($action === 'rename') {
+        $name = trim((string) ($data['name'] ?? ''));
+        if ($name === '') scripts_fail(400, 'Script name is required.');
+        $script['script_name'] = $name;
+        $script['updated_at'] = gmdate('c');
+        write_sql_script($script);
+        log_transaction('SQL_RENAME', 'SQL script renamed: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
+        echo json_encode(['success' => true, 'message' => 'Script renamed successfully.', 'id' => $id, 'name' => $name]); exit;
+    }
     if ($action === 'update') {
         $name = trim((string) ($data['name'] ?? ''));
         $sql = trim((string) ($data['sql_code'] ?? ''));
@@ -60,12 +77,16 @@ try {
         $script['sql_content'] = $sql;
         $script['parsed_sql_content'] = $sql;
         $script['statements'] = sql_statements($sql);
-        $script['parameters'] = sql_parameter_metadata($sql);
+        $tables = analyse_sql_metadata($sql);
+        $script['tables'] = $tables;
+        $script['output_columns'] = detect_select_output_columns($sql, $tables);
+        $script['table_count'] = count($tables);
         $script['status'] = in_array($data['status'] ?? 'active', ['active', 'disabled'], true) ? $data['status'] : 'active';
         $script['updated_at'] = gmdate('c');
         write_sql_script($script);
         log_transaction('SQL_PARSE_SUCCESS', 'SQL script updated: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
-        echo json_encode(['success' => true, 'message' => 'Script updated successfully.', 'parameters' => $script['parameters']]); exit;
+        log_transaction('SQL_TABLE_DETECTION', 'Detected ' . count($tables) . ' table(s) in: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id, 'tables' => array_column($tables, 'full_reference')]);
+        echo json_encode(['success' => true, 'message' => 'Script updated successfully.', 'tables' => $tables, 'table_count' => count($tables)]); exit;
     }
     if ($action === 'toggle') {
         $script['status'] = ($script['status'] ?? 'active') === 'disabled' ? 'active' : 'disabled';

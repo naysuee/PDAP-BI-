@@ -46,11 +46,12 @@ try {
     write_sql_script($script);
 
     log_transaction('SQL_UPLOAD', 'SQL file uploaded: ' . $originalName, 'success', 'sql_script', $script['script_name'], ['script_id' => $script['script_id']]);
-    log_transaction('SQL_PARSE_SUCCESS', 'SQL file parsed: ' . $originalName, 'success', 'sql_script', $script['script_name'], ['script_id' => $script['script_id'], 'parameter_count' => count($script['parameters'])]);
+    log_transaction('SQL_TABLE_DETECTION', 'Detected ' . count($script['tables']) . ' table(s) in: ' . $originalName, 'success', 'sql_script', $script['script_name'], ['script_id' => $script['script_id'], 'tables' => array_column($script['tables'], 'full_reference')]);
 
     echo json_encode(['success' => true, 'message' => 'SQL file uploaded and parsed successfully.', 'file' => [
         'id' => $script['script_id'], 'script_id' => $script['script_id'], 'original_name' => $originalName,
-        'file_size' => $file['size'], 'file_type' => 'sql', 'status' => $script['status'], 'parameters' => $script['parameters'],
+        'file_size' => $file['size'], 'file_type' => 'sql', 'status' => $script['status'],
+        'tables' => $script['tables'], 'table_count' => $script['table_count'],
     ]]);
 } catch (Throwable $e) {
     @unlink($storedPath);
