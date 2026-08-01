@@ -8,14 +8,14 @@
   <!-- Lucide icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="flex h-screen overflow-hidden bg-gray-100">
+<body class="flex h-screen overflow-hidden bg-gray-100 dark:bg-gray-900">
 
   <!-- Sidebar -->
-  <?php include 'sidebar.php'; ?>
+  <?php include 'components/sidebar.php'; ?>
 
   <!-- Right container: navbar + main -->
   <div class="flex-1 flex flex-col overflow-hidden">
-    <?php include 'navbar.php'; ?>
+    <?php include 'components/navbar.php'; ?>
 
     <!-- Main Content -->
     <main class="flex-1 overflow-y-auto p-6">
@@ -32,13 +32,13 @@
         ];
         foreach ($stats as $stat) {
           echo "
-          <div class='bg-white p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
+          <div class='bg-white dark:bg-gray-800 p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
             <div class='{$stat[2]} p-3 rounded-full'>
               <i data-lucide='{$stat[3]}' class='w-6 h-6'></i>
             </div>
             <div>
-              <p class='text-sm text-gray-500'>{$stat[0]}</p>
-              <p class='text-2xl font-bold text-gray-700'>{$stat[1]}</p>
+              <p class='text-sm text-gray-500 dark:text-gray-400'>{$stat[0]}</p>
+              <p class='text-2xl font-bold text-gray-700 dark:text-gray-200'>{$stat[1]}</p>
             </div>
           </div>";
         }
@@ -56,13 +56,13 @@
         ];
         foreach ($stats2 as $stat) {
           echo "
-          <div class='bg-white p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
+          <div class='bg-white dark:bg-gray-800 p-4 rounded-lg shadow hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 flex items-center space-x-3'>
             <div class='{$stat[2]} p-3 rounded-full'>
               <i data-lucide='{$stat[3]}' class='w-6 h-6'></i>
             </div>
             <div>
-              <p class='text-sm text-gray-500'>{$stat[0]}</p>
-              <p class='text-2xl font-bold text-gray-700'>{$stat[1]}</p>
+              <p class='text-sm text-gray-500 dark:text-gray-400'>{$stat[0]}</p>
+              <p class='text-2xl font-bold text-gray-700 dark:text-gray-200'>{$stat[1]}</p>
             </div>
           </div>";
         }
@@ -70,57 +70,31 @@
       </div>
 
       <!-- Metabase section -->
-      <div class="bg-white p-6 rounded-lg shadow mb-6">
-        <h2 class="text-lg font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-6">
+        <h2 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="bar-chart-3" class="w-5 h-5 text-blue-800"></i>
           <span>Metabase Analytics</span>
         </h2>
-        <div class="bg-gray-200 rounded h-96 flex items-center justify-center">
-          <span class="text-gray-500">Metabase dashboard will be embedded here</span>
+        <div class="bg-gray-200 dark:bg-gray-700 rounded h-96 flex items-center justify-center">
+          <span class="text-gray-500 dark:text-gray-400">Metabase dashboard will be embedded here</span>
         </div>
       </div>
 
       <!-- Recent Activity -->
-      <div class="bg-white p-6 rounded-lg shadow">
-        <h2 class="text-lg font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+        <h2 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="clock-4" class="w-5 h-5 text-blue-800"></i>
           <span>Recent Activity</span>
         </h2>
-        <p class="text-gray-500">Processing history and logs will appear here.</p>
+        <p class="text-gray-500 dark:text-gray-400">Processing history and logs will appear here.</p>
       </div>
     </main>
   </div>
 
-  <!-- Scripts -->
+  <!-- Scripts (sidebar toggle & dropdowns are handled by js/sidebar.js via navbar.php) -->
   <script>
     // Initialize Lucide icons
     lucide.createIcons();
-
-    // Sidebar toggle
-    const sidebar = document.getElementById('sidebar');
-    const toggleBtn = document.getElementById('sidebarToggle');
-    toggleBtn.addEventListener('click', () => {
-      sidebar.classList.toggle('w-64');
-      sidebar.classList.toggle('w-16');
-      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.toggle('hidden'));
-    });
-
-    // Dropdown toggles inside sidebar
-    document.querySelectorAll('.dropdown-toggle').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = document.getElementById(btn.dataset.target);
-        const arrow = btn.querySelector('.arrow');
-        target.classList.toggle('hidden');
-        arrow.classList.toggle('rotate-180');
-      });
-    });
   </script>
-
-  <script src="https://unpkg.com/lucide@latest"></script>
-<script src="js/sidebar.js"></script>
-<script>
-  // Initialize Lucide icons AFTER the sidebar script runs
-  lucide.createIcons();
-</script>
 </body>
 </html>

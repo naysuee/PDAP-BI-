@@ -7,15 +7,15 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="flex h-screen overflow-hidden bg-gray-100">
-  <?php include 'sidebar.php'; ?>
+<body class="flex h-screen overflow-hidden bg-gray-100 dark:bg-gray-900">
+  <?php include 'components/sidebar.php'; ?>
   <div class="flex-1 flex flex-col overflow-hidden">
-    <?php include 'navbar.php'; ?>
+    <?php include 'components/navbar.php'; ?>
     <main class="flex-1 overflow-y-auto p-6">
       <div class="max-w-3xl mx-auto space-y-6">
         <!-- General Preferences (Accordion) -->
-        <div class="bg-white rounded-lg shadow">
-          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 hover:bg-gray-50" data-target="preferencesContent">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow">
+          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" data-target="preferencesContent">
             <span class="flex items-center space-x-3">
               <i data-lucide="sliders-horizontal" class="w-5 h-5 text-blue-800"></i>
               <span>General Preferences</span>
@@ -24,34 +24,34 @@
           </button>
           <div id="preferencesContent" class="hidden px-6 pb-6 space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-600">System Name</label>
-              <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg" value="DataPrep Platform">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">System Name</label>
+              <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="DataPrep Platform">
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Timezone</label>
-              <select class="mt-1 w-full px-3 py-2 border rounded-lg">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Timezone</label>
+              <select class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
                 <option>UTC+08:00 (Asia/Manila)</option>
                 <option>UTC-05:00 (America/New_York)</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Date Format</label>
-              <select class="mt-1 w-full px-3 py-2 border rounded-lg">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Date Format</label>
+              <select class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
                 <option>YYYY-MM-DD</option>
                 <option>MM/DD/YYYY</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Dashboard Refresh Interval (sec)</label>
-              <input type="number" class="mt-1 w-full px-3 py-2 border rounded-lg" value="30">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Dashboard Refresh Interval (sec)</label>
+              <input type="number" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="30">
             </div>
             <button class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Save Changes</button>
           </div>
         </div>
 
         <!-- Profile Edit (Accordion) -->
-        <div class="bg-white rounded-lg shadow">
-          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 hover:bg-gray-50" data-target="profileContent">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow">
+          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" data-target="profileContent">
             <span class="flex items-center space-x-3">
               <i data-lucide="user-pen" class="w-5 h-5 text-blue-800"></i>
               <span>Edit Profile</span>
@@ -67,25 +67,25 @@
             </div>
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-600">First Name</label>
-                <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg" value="Admin">
+                <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">First Name</label>
+                <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="Admin">
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-600">Last Name</label>
-                <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg" value="User">
+                <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Last Name</label>
+                <input type="text" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="User">
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Email</label>
-              <input type="email" class="mt-1 w-full px-3 py-2 border rounded-lg" value="admin@dataprep.com">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Email</label>
+              <input type="email" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="admin@dataprep.com">
             </div>
             <button class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Update Profile</button>
           </div>
         </div>
 
         <!-- Security Settings (Accordion) -->
-        <div class="bg-white rounded-lg shadow">
-          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 hover:bg-gray-50" data-target="securityContent">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow">
+          <button class="settings-toggle w-full flex items-center justify-between px-6 py-4 text-left font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700" data-target="securityContent">
             <span class="flex items-center space-x-3">
               <i data-lucide="shield-check" class="w-5 h-5 text-blue-800"></i>
               <span>Security Settings</span>
@@ -94,29 +94,29 @@
           </button>
           <div id="securityContent" class="hidden px-6 pb-6 space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-600">Current Password</label>
-              <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Current Password</label>
+              <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
             </div>
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-600">New Password</label>
-                <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg">
+                <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">New Password</label>
+                <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-600">Confirm Password</label>
-                <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg">
+                <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Confirm Password</label>
+                <input type="password" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Two-Factor Authentication</label>
-              <select class="mt-1 w-full px-3 py-2 border rounded-lg">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Two-Factor Authentication</label>
+              <select class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
                 <option>Disabled</option>
                 <option>Enabled</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-600">Session Timeout (minutes)</label>
-              <input type="number" class="mt-1 w-full px-3 py-2 border rounded-lg" value="30">
+              <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Session Timeout (minutes)</label>
+              <input type="number" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" value="30">
             </div>
             <button class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Update Security</button>
           </div>
@@ -126,8 +126,8 @@
   </div>
 
   <script>
-    lucide.createIcons();
     // Settings accordion toggle
+    lucide.createIcons();
     document.querySelectorAll('.settings-toggle').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = document.getElementById(btn.dataset.target);
@@ -136,47 +136,6 @@
         arrow.classList.toggle('rotate-180');
       });
     });
-
-    // Sidebar toggle (identical to other pages)
-    document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
-    function toggleSidebar() {
-      const sidebar = document.getElementById('sidebar');
-      const isCollapsed = sidebar.classList.contains('w-16');
-      sidebar.classList.toggle('w-64');
-      sidebar.classList.toggle('w-16');
-      document.querySelectorAll('.sidebar-link').forEach(link => {
-        if (isCollapsed) link.classList.remove('justify-center');
-        else link.classList.add('justify-center');
-      });
-      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.toggle('hidden'));
-      document.querySelectorAll('.dropdown-toggle').forEach(btn => {
-        if (isCollapsed) {
-          btn.classList.remove('justify-between');
-          btn.classList.add('justify-center');
-        } else {
-          btn.classList.add('justify-between');
-          btn.classList.remove('justify-center');
-        }
-      });
-      document.querySelectorAll('.arrow').forEach(arrow => arrow.classList.toggle('hidden'));
-    }
-
-    document.querySelectorAll('.dropdown-toggle').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const target = document.getElementById(btn.dataset.target);
-        const arrow = btn.querySelector('.arrow');
-        target.classList.toggle('hidden');
-        arrow.classList.toggle('rotate-180');
-      });
-    });
   </script>
-
-  <script src="https://unpkg.com/lucide@latest"></script>
-<script src="js/sidebar.js"></script>
-<script>
-  // Initialize Lucide icons AFTER the sidebar script runs
-  lucide.createIcons();
-</script>
 </body>
 </html>

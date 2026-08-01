@@ -15,12 +15,12 @@
     .step-content.active { display: block; }
   </style>
 </head>
-<body class="flex h-screen overflow-hidden bg-gray-100">
+<body class="flex h-screen overflow-hidden bg-gray-100 dark:bg-gray-900">
 
-  <?php include 'sidebar.php'; ?>
+  <?php include 'components/sidebar.php'; ?>
 
   <div class="flex-1 flex flex-col overflow-hidden">
-    <?php include 'navbar.php'; ?>
+    <?php include 'components/navbar.php'; ?>
 
     <main class="flex-1 overflow-y-auto p-6 mt-2">
       <!-- Step Progress Bar -->
@@ -49,8 +49,8 @@
       </div>
 
       <!-- Step 1: Upload File -->
-      <div id="step1" class="step-content active bg-white p-6 rounded-lg shadow">
-        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div id="step1" class="step-content active bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+        <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="upload-cloud" class="w-6 h-6 text-blue-800"></i>
           <span>Upload Dataset</span>
         </h2>
@@ -79,8 +79,8 @@
       </div>
 
       <!-- Step 2: Parameter Selection -->
-      <div id="step2" class="step-content bg-white p-6 rounded-lg shadow">
-        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div id="step2" class="step-content bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+        <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="columns" class="w-6 h-6 text-blue-800"></i>
           <span>Select Parameters</span>
         </h2>
@@ -125,8 +125,8 @@
       </div>
 
       <!-- Step 3: Choose Transformations -->
-      <div id="step3" class="step-content bg-white p-6 rounded-lg shadow">
-        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div id="step3" class="step-content bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+        <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="wand-2" class="w-6 h-6 text-blue-800"></i>
           <span>Data Transformations</span>
         </h2>
@@ -153,8 +153,8 @@
       </div>
 
       <!-- Step 4: Preview & Download -->
-      <div id="step4" class="step-content bg-white p-6 rounded-lg shadow">
-        <h2 class="text-xl font-semibold text-gray-700 mb-4 flex items-center space-x-2">
+      <div id="step4" class="step-content bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+        <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-4 flex items-center space-x-2">
           <i data-lucide="eye" class="w-6 h-6 text-blue-800"></i>
           <span>Preview & Download</span>
         </h2>
@@ -239,23 +239,8 @@
       }
     });
 
-    // Sidebar toggle (already included in sidebar, but we refresh)
-    const sidebar = document.getElementById('sidebar');
-    const toggleBtn = document.getElementById('sidebarToggle');
-    toggleBtn?.addEventListener('click', () => {
-      sidebar.classList.toggle('w-64');
-      sidebar.classList.toggle('w-16');
-      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.toggle('hidden'));
-    });
-
     document.getElementById('pageTitle')?.innerText = 'Data Processing';
   </script>
 
-  <script src="https://unpkg.com/lucide@latest"></script>
-<script src="js/sidebar.js"></script>
-<script>
-  // Initialize Lucide icons AFTER the sidebar script runs
-  lucide.createIcons();
-</script>
 </body>
 </html>
