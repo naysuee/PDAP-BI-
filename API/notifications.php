@@ -8,9 +8,15 @@
  * POST ?action=mark_read               - Mark notification(s) as read (JSON: id or ids[])
  * POST ?action=mark_all_read           - Mark all notifications as read
  */
-require_once __DIR__ . '/../bridge/connection.php';
+require_once __DIR__ . '/../bridge/auth.php';
 
 header('Content-Type: application/json');
+auth_init();
+if (!is_authenticated()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Authentication is required.']);
+    exit;
+}
 
 $action = $_GET['action'] ?? ($_POST['action'] ?? '');
 
@@ -33,8 +39,9 @@ try {
             echo json_encode(['success' => false, 'error' => 'Unknown action']);
     }
 } catch (Throwable $e) {
+    error_log('Notifications API error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Server error: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Notifications could not be loaded.']);
 }
 
 function getJsonBody(): array {

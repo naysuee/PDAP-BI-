@@ -46,8 +46,9 @@ try {
             echo json_encode(['success' => false, 'error' => 'Unknown action']);
     }
 } catch (Throwable $e) {
+    error_log('Users API error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Server error: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'The user request could not be completed.']);
 }
 
 function getJsonBody(): array {
@@ -82,6 +83,8 @@ function handleList(): void {
     $countStmt = db()->prepare("SELECT COUNT(*) AS cnt FROM users $whereSql");
     $countStmt->execute($params);
     $total = (int)$countStmt->fetch()['cnt'];
+    $summaryStmt = db()->query("SELECT COUNT(*) AS total_users, SUM(status = 'active') AS active_users, SUM(status = 'inactive') AS inactive_users FROM users");
+    $summary = $summaryStmt->fetch() ?: [];
     
     $offset = ($page - 1) * $limit;
     $stmt = db()->prepare("
@@ -111,6 +114,11 @@ function handleList(): void {
             'limit' => $limit,
             'total' => $total,
             'total_pages' => max(1, ceil($total / $limit))
+        ],
+        'summary' => [
+            'total_users' => (int)($summary['total_users'] ?? 0),
+            'active_users' => (int)($summary['active_users'] ?? 0),
+            'inactive_users' => (int)($summary['inactive_users'] ?? 0),
         ]
     ]);
 }
@@ -156,6 +164,24 @@ function handleCreate(): void {
     if ($username === '' || $email === '' || $password === '') {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Username, email, and password are required']);
+        return;
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6 || !in_array($status, ['active', 'inactive', 'suspended'], true)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Provide a valid email, a password of at least 6 characters, and a valid account status.']);
+        return;
+    }
+    $roles = array_values(array_unique(array_filter(array_map('intval', (array) $roles), static fn(int $id): bool => $id > 0)));
+    if ($roles === []) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Select at least one valid role.']);
+        return;
+    }
+    $roleCheck = db()->prepare('SELECT COUNT(*) AS cnt FROM roles WHERE id IN (' . implode(',', array_fill(0, count($roles), '?')) . ')');
+    $roleCheck->execute($roles);
+    if ((int) $roleCheck->fetch()['cnt'] !== count($roles)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'One or more selected roles are invalid.']);
         return;
     }
     

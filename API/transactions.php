@@ -5,9 +5,20 @@
  *
  * GET ?action=list&page=1&limit=10&search=&action_type=&status=&sort=created_at&order=desc
  */
-require_once __DIR__ . '/../bridge/connection.php';
+require_once __DIR__ . '/../bridge/auth.php';
 
 header('Content-Type: application/json');
+auth_init();
+if (!is_authenticated()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Authentication is required.']);
+    exit;
+}
+if (!has_permission('view_transaction_history')) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Access denied.']);
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     http_response_code(405);

@@ -11,6 +11,11 @@ require_once __DIR__ . '/../bridge/auth.php';
 
 header('Content-Type: application/json');
 auth_init();
+if (!is_authenticated()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+    exit;
+}
 
 $action = $_GET['action'] ?? ($_POST['action'] ?? '');
 
@@ -30,8 +35,9 @@ try {
             echo json_encode(['success' => false, 'error' => 'Unknown action']);
     }
 } catch (Throwable $e) {
+    error_log('Session settings API error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Server error: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Session settings could not be processed.']);
 }
 
 function handleGet(): void {
@@ -76,12 +82,14 @@ function handleUpdate(): void {
     $stmt = db()->prepare('
         INSERT INTO session_settings (role, timeout_minutes, warning_minutes)
         VALUES (:role, :timeout, :warning)
-        ON DUPLICATE KEY UPDATE timeout_minutes = :timeout, warning_minutes = :warning, updated_at = NOW()
+        ON DUPLICATE KEY UPDATE timeout_minutes = :update_timeout, warning_minutes = :update_warning, updated_at = NOW()
     ');
     $stmt->execute([
         ':role' => $role,
         ':timeout' => $timeoutMinutes,
-        ':warning' => $warningMinutes
+        ':warning' => $warningMinutes,
+        ':update_timeout' => $timeoutMinutes,
+        ':update_warning' => $warningMinutes
     ]);
 
     log_transaction('session_settings_update', 'Session settings updated for ' . $role, 'success', 'session_settings', $role);

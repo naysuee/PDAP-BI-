@@ -1,226 +1,85 @@
 <?php
-/**
- * API/scripts.php
- * CRUD for predefined SQL scripts.
- *
- * GET    ?action=list            - List all scripts
- * GET    ?action=get&id=ID       - Get single script
- * POST   ?action=create          - Create script (JSON body: name, description, sql_code)
- * POST   ?action=update          - Update script (JSON body: id, name, description, sql_code, status)
- * POST   ?action=delete          - Delete script (JSON body: id)
- * POST   ?action=toggle          - Toggle script status (JSON body: id)
- */
-require_once __DIR__ . '/../bridge/connection.php';
+/** API for JSON-backed SQL script metadata. */
+require_once __DIR__ . '/sql_api_auth.php';
+require_once __DIR__ . '/../bridge/sql_json_storage.php';
 
 header('Content-Type: application/json');
+require_sql_api_access();
 
-$action = $_GET['action'] ?? ($_POST['action'] ?? '');
+function scripts_body(): array {
+    $data = json_decode((string) file_get_contents('php://input'), true);
+    return is_array($data) ? $data : $_POST;
+}
+function scripts_summary(array $script): array {
+    return ['id' => $script['script_id'], 'name' => $script['script_name'], 'description' => $script['description'] ?? '',
+        'status' => $script['status'] ?? 'read', 'created_at' => $script['created_at'] ?? null, 'updated_at' => $script['updated_at'] ?? null];
+}
+function scripts_fail(int $status, string $message, ?Throwable $e = null): never {
+    if ($e) error_log('SQL scripts API failed: ' . $e->getMessage());
+    http_response_code($status); echo json_encode(['success' => false, 'error' => $message]); exit;
+}
 
+$action = (string) ($_GET['action'] ?? $_POST['action'] ?? '');
 try {
-    switch ($action) {
-        case 'list':
-            handleList();
-            break;
-        case 'get':
-            handleGet();
-            break;
-        case 'create':
-            handleCreate();
-            break;
-        case 'update':
-            handleUpdate();
-            break;
-        case 'delete':
-            handleDelete();
-            break;
-        case 'toggle':
-            handleToggle();
-            break;
-        default:
-            http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Unknown action']);
+    if ($action === 'list') {
+        echo json_encode(['success' => true, 'scripts' => array_map('scripts_summary', list_sql_scripts())]); exit;
     }
+    if ($action === 'get') {
+        $script = read_sql_script((string) ($_GET['id'] ?? ''));
+        if (!$script) scripts_fail(404, 'SQL script not found.');
+        $script['id'] = $script['script_id'];
+        $script['name'] = $script['script_name'];
+        $script['sql_code'] = $script['sql_content'];
+        echo json_encode(['success' => true, 'script' => $script]); exit;
+    }
+
+    $data = scripts_body();
+    if ($action === 'create') {
+        $name = trim((string) ($data['name'] ?? ''));
+        $sql = trim((string) ($data['sql_code'] ?? ''));
+        if ($name === '' || $sql === '') scripts_fail(400, 'Script name and SQL code are required.');
+        $actor = current_user();
+        $script = new_sql_script($name . '.sql', '', $sql, $actor);
+        $script['script_name'] = $name;
+        $script['description'] = trim((string) ($data['description'] ?? ''));
+        $script['status'] = 'active';
+        write_sql_script($script);
+        log_transaction('SQL_PARSE_SUCCESS', 'SQL script created: ' . $name, 'success', 'sql_script', $name, ['script_id' => $script['script_id']]);
+        echo json_encode(['success' => true, 'message' => 'Script created successfully.', 'id' => $script['script_id'], 'parameters' => $script['parameters']]); exit;
+    }
+
+    $id = (string) ($data['id'] ?? '');
+    $script = read_sql_script($id);
+    if (!$script) scripts_fail(404, 'SQL script not found.');
+    if ($action === 'update') {
+        $name = trim((string) ($data['name'] ?? ''));
+        $sql = trim((string) ($data['sql_code'] ?? ''));
+        if ($name === '' || $sql === '') scripts_fail(400, 'Script name and SQL code are required.');
+        $script['script_name'] = $name;
+        $script['description'] = trim((string) ($data['description'] ?? ''));
+        $script['sql_content'] = $sql;
+        $script['parsed_sql_content'] = $sql;
+        $script['statements'] = sql_statements($sql);
+        $script['parameters'] = sql_parameter_metadata($sql);
+        $script['status'] = in_array($data['status'] ?? 'active', ['active', 'disabled'], true) ? $data['status'] : 'active';
+        $script['updated_at'] = gmdate('c');
+        write_sql_script($script);
+        log_transaction('SQL_PARSE_SUCCESS', 'SQL script updated: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
+        echo json_encode(['success' => true, 'message' => 'Script updated successfully.', 'parameters' => $script['parameters']]); exit;
+    }
+    if ($action === 'toggle') {
+        $script['status'] = ($script['status'] ?? 'active') === 'disabled' ? 'active' : 'disabled';
+        $script['updated_at'] = gmdate('c'); write_sql_script($script);
+        echo json_encode(['success' => true, 'message' => 'Script status updated.', 'status' => $script['status']]); exit;
+    }
+    if ($action === 'delete') {
+        if (!delete_sql_script($id)) scripts_fail(500, 'The SQL script could not be deleted.');
+        log_transaction('SQL_DELETE', 'SQL script deleted: ' . $script['script_name'], 'success', 'sql_script', $script['script_name'], ['script_id' => $id]);
+        echo json_encode(['success' => true, 'message' => 'Script deleted successfully.']); exit;
+    }
+    scripts_fail(400, 'Unknown action.');
+} catch (InvalidArgumentException $e) {
+    scripts_fail(400, 'Invalid SQL script ID.');
 } catch (Throwable $e) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Server error: ' . $e->getMessage()]);
-}
-
-function getJsonBody(): array {
-    $raw = file_get_contents('php://input');
-    $data = json_decode($raw, true);
-    if (!is_array($data)) {
-        $data = $_POST;
-    }
-    return $data;
-}
-
-function handleList(): void {
-    $stmt = db()->query(
-        'SELECT id, name, description, status, created_at, updated_at
-         FROM sql_scripts
-         ORDER BY name ASC'
-    );
-    $scripts = $stmt->fetchAll();
-    echo json_encode(['success' => true, 'scripts' => $scripts]);
-}
-
-function handleGet(): void {
-    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-    if ($id <= 0) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Invalid script ID']);
-        return;
-    }
-    $stmt = db()->prepare('SELECT * FROM sql_scripts WHERE id = :id');
-    $stmt->execute([':id' => $id]);
-    $script = $stmt->fetch();
-    if (!$script) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'error' => 'Script not found']);
-        return;
-    }
-    // Decode parameters
-    $script['parameters'] = json_decode($script['parameters_json'] ?? '[]', true) ?: [];
-    unset($script['parameters_json']);
-    echo json_encode(['success' => true, 'script' => $script]);
-}
-
-function handleCreate(): void {
-    $data = getJsonBody();
-    $name = trim($data['name'] ?? '');
-    $description = trim($data['description'] ?? '');
-    $sqlCode = trim($data['sql_code'] ?? '');
-
-    if ($name === '' || $sqlCode === '') {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Script name and SQL code are required']);
-        return;
-    }
-
-    // Detect parameters
-    $params = detect_sql_parameters($sqlCode);
-    $paramsJson = array_map(function ($p) {
-        return [
-            'name'  => $p,
-            'type'  => infer_param_type($p),
-            'label' => ucwords(str_replace('_', ' ', $p)),
-            'required' => true,
-        ];
-    }, $params);
-
-    $user = current_user();
-    $stmt = db()->prepare(
-        'INSERT INTO sql_scripts (name, description, sql_code, parameters_json, status, created_by)
-         VALUES (:name, :description, :sql_code, :params, :status, :created_by)'
-    );
-    $stmt->execute([
-        ':name'        => $name,
-        ':description' => $description,
-        ':sql_code'    => $sqlCode,
-        ':params'      => json_encode($paramsJson),
-        ':status'      => 'active',
-        ':created_by'  => $user['id'] ?? null,
-    ]);
-    $id = (int)db()->lastInsertId();
-
-    log_transaction('script_create', 'SQL script created: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
-    create_notification('script_create', 'SQL Script Created', 'Script "' . $name . '" was created successfully.', 'sql_script', $id);
-
-    echo json_encode(['success' => true, 'message' => 'Script created successfully', 'id' => $id, 'parameters' => $paramsJson]);
-}
-
-function handleUpdate(): void {
-    $data = getJsonBody();
-    $id = (int)($data['id'] ?? 0);
-    $name = trim($data['name'] ?? '');
-    $description = trim($data['description'] ?? '');
-    $sqlCode = trim($data['sql_code'] ?? '');
-    $status = in_array($data['status'] ?? '', ['active', 'disabled']) ? $data['status'] : 'active';
-
-    if ($id <= 0 || $name === '' || $sqlCode === '') {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'ID, name, and SQL code are required']);
-        return;
-    }
-
-    // Detect parameters
-    $params = detect_sql_parameters($sqlCode);
-    $paramsJson = array_map(function ($p) {
-        return [
-            'name'  => $p,
-            'type'  => infer_param_type($p),
-            'label' => ucwords(str_replace('_', ' ', $p)),
-            'required' => true,
-        ];
-    }, $params);
-
-    $stmt = db()->prepare(
-        'UPDATE sql_scripts
-         SET name = :name, description = :description, sql_code = :sql_code, parameters_json = :params, status = :status
-         WHERE id = :id'
-    );
-    $stmt->execute([
-        ':name'        => $name,
-        ':description' => $description,
-        ':sql_code'    => $sqlCode,
-        ':params'      => json_encode($paramsJson),
-        ':status'      => $status,
-        ':id'          => $id,
-    ]);
-
-    log_transaction('script_edit', 'SQL script edited: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
-    create_notification('script_edit', 'SQL Script Edited', 'Script "' . $name . '" was updated successfully.', 'sql_script', $id);
-
-    echo json_encode(['success' => true, 'message' => 'Script updated successfully', 'parameters' => $paramsJson]);
-}
-
-function handleDelete(): void {
-    $data = getJsonBody();
-    $id = (int)($data['id'] ?? 0);
-    if ($id <= 0) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Invalid script ID']);
-        return;
-    }
-
-    // Get name for logging
-    $stmt = db()->prepare('SELECT name FROM sql_scripts WHERE id = :id');
-    $stmt->execute([':id' => $id]);
-    $script = $stmt->fetch();
-    $name = $script['name'] ?? 'Unknown';
-
-    $del = db()->prepare('DELETE FROM sql_scripts WHERE id = :id');
-    $del->execute([':id' => $id]);
-
-    log_transaction('script_delete', 'SQL script deleted: ' . $name, 'success', 'sql_script', $name, ['script_id' => $id]);
-    create_notification('script_delete', 'SQL Script Deleted', 'Script "' . $name . '" was deleted.', 'sql_script', $id);
-
-    echo json_encode(['success' => true, 'message' => 'Script deleted successfully']);
-}
-
-function handleToggle(): void {
-    $data = getJsonBody();
-    $id = (int)($data['id'] ?? 0);
-    if ($id <= 0) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Invalid script ID']);
-        return;
-    }
-
-    $stmt = db()->prepare('SELECT name, status FROM sql_scripts WHERE id = :id');
-    $stmt->execute([':id' => $id]);
-    $script = $stmt->fetch();
-    if (!$script) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'error' => 'Script not found']);
-        return;
-    }
-
-    $newStatus = $script['status'] === 'active' ? 'disabled' : 'active';
-    $upd = db()->prepare('UPDATE sql_scripts SET status = :status WHERE id = :id');
-    $upd->execute([':status' => $newStatus, ':id' => $id]);
-
-    log_transaction('script_toggle', 'SQL script ' . $newStatus . ': ' . $script['name'], 'success', 'sql_script', $script['name'], ['script_id' => $id]);
-
-    echo json_encode(['success' => true, 'message' => 'Script status updated', 'status' => $newStatus]);
+    scripts_fail(500, 'The SQL script could not be processed.', $e);
 }

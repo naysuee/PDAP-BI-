@@ -59,6 +59,7 @@ function current_user(): ?array {
         if (in_array('two_factor_enabled', $columns)) $select[] = 'two_factor_enabled';
         if (in_array('last_login', $columns)) $select[] = 'last_login';
         if (in_array('last_logout', $columns)) $select[] = 'last_logout';
+        if (in_array('full_name', $columns)) $select[] = 'full_name';
         
         $sql = 'SELECT ' . implode(', ', $select) . ' FROM users WHERE id = :id';
         $stmt = db()->prepare($sql);
@@ -122,9 +123,12 @@ function get_user_permissions(int $userId): array {
         SELECT DISTINCT p.name, p.module
         FROM permissions p
         INNER JOIN user_permissions up ON p.id = up.permission_id
-        WHERE up.user_id = :user_id AND up.granted = 1
+        WHERE up.user_id = :permission_user_id AND up.granted = 1
     ');
-    $stmt->execute([':user_id' => $userId]);
+    $stmt->execute([
+        ':user_id' => $userId,
+        ':permission_user_id' => $userId,
+    ]);
     foreach ($stmt->fetchAll() as $row) {
         $perms[] = $row['name'];
     }
@@ -262,6 +266,7 @@ function logout(): void {
         $stmt->execute([':id' => $user['id']]);
         
         log_login_attempt($user['id'], $user['username'], 'LOGOUT', 'success');
+        log_transaction('LOGOUT', 'User logged out', 'success', 'user', $user['username']);
     }
     
     $_SESSION = [];

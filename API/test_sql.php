@@ -7,9 +7,10 @@
  * Security: blocks DROP, TRUNCATE, DELETE, ALTER, CREATE TABLE/DATABASE,
  * GRANT, REVOKE, RENAME unless explicitly allowed via config.
  */
-require_once __DIR__ . '/../bridge/connection.php';
+require_once __DIR__ . '/sql_api_auth.php';
 
 header('Content-Type: application/json');
+require_sql_api_access();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);

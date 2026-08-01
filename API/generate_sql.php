@@ -4,9 +4,11 @@
  * Generates final SQL by replacing parameter placeholders with user values.
  * POST JSON: { script_id?, file_id?, sql_code?, parameters: { name: value } }
  */
-require_once __DIR__ . '/../bridge/connection.php';
+require_once __DIR__ . '/sql_api_auth.php';
+require_once __DIR__ . '/../bridge/sql_json_storage.php';
 
 header('Content-Type: application/json');
+require_sql_api_access();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -20,37 +22,27 @@ if (!is_array($data)) {
     $data = $_POST;
 }
 
-$scriptId = (int)($data['script_id'] ?? 0);
-$fileId   = (int)($data['file_id'] ?? 0);
+$scriptId = (string)($data['script_id'] ?? $data['file_id'] ?? '');
 $sqlCode  = trim($data['sql_code'] ?? '');
 $params   = $data['parameters'] ?? [];
 
 // Resolve SQL code from script or file if not provided directly
 if ($sqlCode === '') {
-    if ($scriptId > 0) {
-        $stmt = db()->prepare('SELECT name, sql_code FROM sql_scripts WHERE id = :id');
-        $stmt->execute([':id' => $scriptId]);
-        $script = $stmt->fetch();
+    if ($scriptId !== '') {
+        if (!preg_match('/^[a-f0-9]{32}$/', $scriptId)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Invalid SQL script ID']);
+            exit;
+        }
+        $script = read_sql_script($scriptId);
         if (!$script) {
             http_response_code(404);
-            echo json_encode(['success' => false, 'error' => 'Script not found']);
+            echo json_encode(['success' => false, 'error' => 'SQL script not found']);
             exit;
         }
-        $sqlCode = $script['sql_code'];
-        $relatedName = $script['name'];
+        $sqlCode = $script['sql_content'];
+        $relatedName = $script['script_name'];
         $relatedEntity = 'sql_script';
-    } elseif ($fileId > 0) {
-        $stmt = db()->prepare('SELECT original_name, content FROM uploaded_sql_files WHERE id = :id');
-        $stmt->execute([':id' => $fileId]);
-        $file = $stmt->fetch();
-        if (!$file) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'error' => 'File not found']);
-            exit;
-        }
-        $sqlCode = $file['content'];
-        $relatedName = $file['original_name'];
-        $relatedEntity = 'uploaded_sql_file';
     } else {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'No SQL code provided']);
@@ -84,9 +76,21 @@ if (!empty($missing)) {
 // Replace parameters
 $generatedSql = replace_sql_parameters($sqlCode, $params);
 
+// Persist the latest parameter values in the JSON record; SQL is never executed here.
+if ($scriptId !== '' && isset($script)) {
+    foreach ($script['parameters'] as &$parameter) {
+        if (array_key_exists($parameter['name'], $params)) {
+            $parameter['value'] = $params[$parameter['name']];
+        }
+    }
+    unset($parameter);
+    $script['updated_at'] = gmdate('c');
+    write_sql_script($script);
+}
+
 // Log transaction + notification
-log_transaction('sql_generate', 'SQL generated for: ' . $relatedName, 'success', $relatedEntity, $relatedName, ['script_id' => $scriptId, 'file_id' => $fileId]);
-create_notification('sql_generate', 'SQL Generated', 'SQL was generated for "' . $relatedName . '".', $relatedEntity, $scriptId ?: $fileId);
+log_transaction('SQL_GENERATE', 'SQL generated for: ' . $relatedName, 'success', $relatedEntity, $relatedName, ['script_id' => $scriptId]);
+create_notification('sql_generate', 'SQL Generated', 'SQL was generated for "' . $relatedName . '".', $relatedEntity, null);
 
 echo json_encode([
     'success' => true,

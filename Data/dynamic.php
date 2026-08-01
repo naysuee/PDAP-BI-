@@ -1,9 +1,16 @@
+<?php
+require_once __DIR__ . '/../bridge/auth.php';
+auth_init();
+require_auth();
+require_permission('execute_sql');
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SQL Scripts Manager - DataPrep</title>
+  <?php include __DIR__ . '/../components/theme-init.php'; ?>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -113,7 +120,7 @@
             <label class="cursor-pointer border border-blue-300 text-blue-800 dark:text-blue-400 px-4 py-2 rounded-lg text-sm hover:bg-blue-50 dark:hover:bg-gray-700 flex items-center space-x-1">
               <i data-lucide="upload" class="w-4 h-4"></i>
               <span>Upload SQL File</span>
-              <input type="file" id="uploadSqlInput" accept=".sql,.txt" class="hidden">
+              <input type="file" id="uploadSqlInput" accept=".sql" class="hidden">
             </label>
             <button id="readSqlBtn" class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
               <i data-lucide="file-search" class="w-4 h-4"></i>
@@ -141,6 +148,12 @@
             <span>Detected Parameters</span>
           </h3>
           <div id="parsedParams" class="flex flex-wrap gap-2 mb-4"></div>
+          <div id="parameterValues" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4"></div>
+          <div class="flex items-center gap-3 mb-4">
+            <button id="generateSqlBtn" class="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50" disabled>Generate SQL</button>
+            <span class="text-sm text-gray-500 dark:text-gray-400">Values are saved with this script when generated.</span>
+          </div>
+          <pre id="generatedSqlPreview" class="hidden bg-gray-900 text-gray-100 p-4 rounded-lg text-xs font-mono overflow-x-auto max-h-64 mb-4"></pre>
           <h3 class="text-lg font-semibold text-gray-700 dark:text-gray-200 mb-2">SQL Preview</h3>
           <pre id="parsedSqlPreview" class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg text-xs font-mono overflow-x-auto max-h-64 text-gray-800 dark:text-gray-200"></pre>
         </div>

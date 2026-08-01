@@ -1,76 +1,35 @@
 <?php
-/**
- * API/read_sql.php
- * Reads and parses an uploaded SQL file.
- * GET ?id=FILE_ID
- */
-require_once __DIR__ . '/../bridge/connection.php';
+/** Read a processed SQL script from JSON and refresh its parsed metadata. */
+require_once __DIR__ . '/sql_api_auth.php';
+require_once __DIR__ . '/../bridge/sql_json_storage.php';
 
 header('Content-Type: application/json');
+require_sql_api_access();
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') { http_response_code(405); echo json_encode(['success' => false, 'error' => 'Method not allowed.']); exit; }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'error' => 'Method not allowed']);
-    exit;
-}
-
-$id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-if ($id <= 0) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'error' => 'Invalid file ID']);
-    exit;
-}
-
+$id = (string) ($_GET['id'] ?? '');
 try {
-    $stmt = db()->prepare('SELECT * FROM uploaded_sql_files WHERE id = :id');
-    $stmt->execute([':id' => $id]);
-    $file = $stmt->fetch();
+    $script = read_sql_script($id);
+    if (!$script) { http_response_code(404); echo json_encode(['success' => false, 'error' => 'SQL script not found.']); exit; }
 
-    if (!$file) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'error' => 'File not found']);
-        exit;
-    }
+    $content = (string) ($script['sql_content'] ?? '');
+    if ($content === '') throw new RuntimeException('SQL content is empty.');
+    $script['parsed_sql_content'] = $content;
+    $script['statements'] = sql_statements($content);
+    $script['parameters'] = sql_parameter_metadata($content);
+    $script['status'] = 'read';
+    $script['updated_at'] = gmdate('c');
+    write_sql_script($script);
 
-    // Re-detect parameters from content
-    $params = detect_sql_parameters($file['content'] ?? '');
-    $paramsJson = array_map(function ($p) {
-        return [
-            'name'  => $p,
-            'type'  => infer_param_type($p),
-            'label' => ucwords(str_replace('_', ' ', $p)),
-            'required' => true,
-        ];
-    }, $params);
-
-    // Update status to 'read' and store parameters
-    $update = db()->prepare(
-        'UPDATE uploaded_sql_files SET status = :status, parameters_json = :params WHERE id = :id'
-    );
-    $update->execute([
-        ':status' => 'read',
-        ':params' => json_encode($paramsJson),
-        ':id'     => $id,
-    ]);
-
-    // Log transaction + notification
-    log_transaction('read', 'SQL file read: ' . $file['original_name'], 'success', 'uploaded_sql_file', $file['original_name'], ['file_id' => $id]);
-    create_notification('read', 'SQL File Read', 'File "' . $file['original_name'] . '" was read and parsed successfully.', 'uploaded_sql_file', $id);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'File read successfully',
-        'file' => [
-            'id'            => (int)$file['id'],
-            'original_name' => $file['original_name'],
-            'file_size'     => (int)$file['file_size'],
-            'file_type'     => $file['file_type'],
-            'status'        => 'read',
-            'content'       => $file['content'],
-            'parameters'    => $paramsJson,
-        ],
-    ]);
+    log_transaction('SQL_READ', 'SQL file read: ' . $script['original_filename'], 'success', 'sql_script', $script['script_name'], ['script_id' => $id]);
+    echo json_encode(['success' => true, 'message' => 'SQL file read successfully.', 'file' => [
+        'id' => $script['script_id'], 'original_name' => $script['original_filename'],
+        'file_size' => isset($script['stored_filename']) && is_file(__DIR__ . '/../uploads/sql/' . $script['stored_filename']) ? filesize(__DIR__ . '/../uploads/sql/' . $script['stored_filename']) : 0,
+        'file_type' => 'sql', 'status' => $script['status'], 'content' => $content, 'parameters' => $script['parameters'],
+    ]]);
+} catch (InvalidArgumentException $e) {
+    http_response_code(400); echo json_encode(['success' => false, 'error' => 'Invalid SQL script ID.']);
 } catch (Throwable $e) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Database error: ' . $e->getMessage()]);
+    error_log('SQL read failed: ' . $e->getMessage());
+    http_response_code(500); echo json_encode(['success' => false, 'error' => 'The SQL file could not be read.']);
 }

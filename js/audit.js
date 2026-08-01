@@ -3,7 +3,7 @@
 (function() {
   'use strict';
 
-  const API_BASE = '../API/';
+  const API_BASE = '/PDAP-BI/API/';
   let loginPage = 1;
   let txnPage = 1;
   const PAGE_SIZE = 10;

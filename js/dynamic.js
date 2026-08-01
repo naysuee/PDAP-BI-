@@ -19,6 +19,9 @@
   const parsedResult = document.getElementById('parsedResult');
   const parsedParams = document.getElementById('parsedParams');
   const parsedSqlPreview = document.getElementById('parsedSqlPreview');
+  const parameterValues = document.getElementById('parameterValues');
+  const generateSqlBtn = document.getElementById('generateSqlBtn');
+  const generatedSqlPreview = document.getElementById('generatedSqlPreview');
   const scriptsTableBody = document.getElementById('scriptsTableBody');
   const emptyMessage = document.getElementById('emptyMessage');
   const pageInfo = document.getElementById('pageInfo');
@@ -100,6 +103,8 @@
 
       // Display parsed parameters
       parsedParams.innerHTML = '';
+      parameterValues.innerHTML = '';
+      generatedSqlPreview.classList.add('hidden');
       if (data.file.parameters.length === 0) {
         parsedParams.innerHTML = '<span class="text-sm text-gray-500 dark:text-gray-400">No parameters detected.</span>';
       } else {
@@ -108,16 +113,51 @@
           badge.className = 'px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
           badge.textContent = p.name + ' (' + p.type + ')';
           parsedParams.appendChild(badge);
+
+          const field = document.createElement('label');
+          field.className = 'block text-sm text-gray-600 dark:text-gray-300';
+          field.textContent = p.label || p.name;
+          const input = document.createElement('input');
+          input.dataset.parameter = p.name;
+          input.type = p.type === 'date' ? 'date' : p.type === 'number' ? 'number' : 'text';
+          input.value = p.value || p.default_value || '';
+          input.className = 'mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200';
+          field.appendChild(input);
+          parameterValues.appendChild(field);
         });
       }
 
       // Display SQL preview
       parsedSqlPreview.textContent = data.file.content;
       parsedResult.classList.remove('hidden');
+      generateSqlBtn.disabled = data.file.parameters.length === 0;
+
+      loadScripts();
 
       alert('SQL file read successfully! Detected ' + data.file.parameters.length + ' parameter(s).');
     } catch (err) {
       alert('Read failed: ' + err.message);
+    } finally {
+      hideLoading();
+    }
+  });
+
+  generateSqlBtn.addEventListener('click', async () => {
+    if (!currentUploadedFileId) return;
+    const parameters = {};
+    parameterValues.querySelectorAll('[data-parameter]').forEach(input => { parameters[input.dataset.parameter] = input.value; });
+    showLoading('Generating SQL...');
+    try {
+      const res = await fetch(API_BASE + 'generate_sql.php', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ script_id: currentUploadedFileId, parameters })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'SQL generation failed');
+      generatedSqlPreview.textContent = data.generated_sql;
+      generatedSqlPreview.classList.remove('hidden');
+    } catch (err) {
+      alert('Generate failed: ' + err.message);
     } finally {
       hideLoading();
     }

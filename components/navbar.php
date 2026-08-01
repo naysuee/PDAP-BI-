@@ -183,8 +183,10 @@ $currentUser = current_user();
 </script>
 
 <script src="https://unpkg.com/lucide@latest"></script>
+<?php include __DIR__ . '/ui-effects.php'; ?>
 <script src="<?= htmlspecialchars($sidebarBaseUrl) ?>/js/sidebar.js"></script>
 <script src="<?= htmlspecialchars($sidebarBaseUrl) ?>/js/darkmode.js"></script>
+<script src="<?= htmlspecialchars($sidebarBaseUrl) ?>/js/app-ui.js"></script>
 <script>
   lucide.createIcons();
 </script>

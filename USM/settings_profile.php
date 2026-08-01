@@ -14,17 +14,19 @@ $userId = $currentUser['id'];
 
 // Handle profile update
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_profile') {
-    $fullName = trim($_POST['full_name'] ?? '');
+    $firstName = trim($_POST['first_name'] ?? '');
+    $lastName = trim($_POST['last_name'] ?? '');
+    $fullName = trim($firstName . ' ' . $lastName);
     $email = trim($_POST['email'] ?? '');
     $username = trim($_POST['username'] ?? '');
     
-    if ($fullName && $email && $username) {
+    if ($fullName && $email && $username && filter_var($email, FILTER_VALIDATE_EMAIL)) {
         // Check if username/email exists for another user
         $stmt = db()->prepare('SELECT id FROM users WHERE (username = :username OR email = :email) AND id != :id');
         $stmt->execute([':username' => $username, ':email' => $email, ':id' => $userId]);
         if (!$stmt->fetch()) {
-            $stmt = db()->prepare('UPDATE users SET full_name = :full_name, email = :email, username = :username WHERE id = :id');
-            $stmt->execute([':full_name' => $fullName, ':email' => $email, ':username' => $username, ':id' => $userId]);
+            $stmt = db()->prepare('UPDATE users SET first_name = :first_name, last_name = :last_name, full_name = :full_name, email = :email, username = :username WHERE id = :id');
+            $stmt->execute([':first_name' => $firstName, ':last_name' => $lastName, ':full_name' => $fullName, ':email' => $email, ':username' => $username, ':id' => $userId]);
             log_transaction('profile_update', 'Profile updated', 'success', 'user', $username);
             $success = 'Profile updated successfully';
             // Refresh user data
@@ -32,6 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         } else {
             $error = 'Username or email already exists';
         }
+    } else {
+        $error = 'Name, username, and a valid email address are required';
     }
 }
 
@@ -70,16 +74,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
         $maxSize = 2 * 1024 * 1024; // 2MB
         
-        if (in_array($file['type'], $allowedTypes) && $file['size'] <= $maxSize) {
-            $uploadDir = __DIR__ . '/../Image/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($file['tmp_name']);
+        if (is_uploaded_file($file['tmp_name']) && in_array($mimeType, $allowedTypes, true) && $file['size'] <= $maxSize) {
+            $uploadDir = __DIR__ . '/../uploads/profile-images/';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0750, true) && !is_dir($uploadDir)) {
+                $error = 'Profile image storage is unavailable';
+            } else {
             
-            $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
-            $filename = 'profile_' . $userId . '_' . time() . '.' . $extension;
+            $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'][$mimeType];
+            $filename = 'profile_' . $userId . '_' . bin2hex(random_bytes(12)) . '.' . $extension;
             $destination = $uploadDir . $filename;
             
             if (move_uploaded_file($file['tmp_name'], $destination)) {
-                $relativePath = '/PDAP-BI/Image/' . $filename;
+                $relativePath = '/PDAP-BI/uploads/profile-images/' . $filename;
                 $stmt = db()->prepare('UPDATE users SET profile_image = :profile_image WHERE id = :id');
                 $stmt->execute([':profile_image' => $relativePath, ':id' => $userId]);
                 log_transaction('profile_image_update', 'Profile image updated', 'success', 'user', $currentUser['username']);
@@ -87,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $currentUser = current_user();
             } else {
                 $error = 'Failed to upload image';
+            }
             }
         } else {
             $error = 'Invalid file type or size (max 2MB)';
@@ -119,6 +128,7 @@ $stats['total_transactions'] = (int)$stmt->fetch()['cnt'];
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Edit Profile - DataPrep</title>
+  <?php include __DIR__ . '/../components/theme-init.php'; ?>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -177,9 +187,15 @@ $stats['total_transactions'] = (int)$stmt->fetch()['cnt'];
                     <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Email</label>
                     <input type="email" name="email" value="<?= htmlspecialchars($currentUser['email']) ?>" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" required>
                   </div>
-                  <div>
-                    <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Full Name</label>
-                    <input type="text" name="full_name" value="<?= htmlspecialchars($currentUser['full_name'] ?? '') ?>" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">First Name</label>
+                      <input type="text" name="first_name" value="<?= htmlspecialchars($currentUser['first_name'] ?? '') ?>" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" required>
+                    </div>
+                    <div>
+                      <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Last Name</label>
+                      <input type="text" name="last_name" value="<?= htmlspecialchars($currentUser['last_name'] ?? '') ?>" class="mt-1 w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200" required>
+                    </div>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-gray-600 dark:text-gray-400">Role</label>

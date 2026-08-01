@@ -3,7 +3,7 @@
 (function() {
   'use strict';
 
-  const API_BASE = '../API/';
+  const API_BASE = '/PDAP-BI/API/';
   let currentPage = 1;
   let users = [];
   let allRoles = [];
@@ -53,7 +53,7 @@
       if (!data.success) throw new Error(data.error || 'Failed to load users');
       users = data.users;
       renderTable();
-      updateStats();
+      updateStats(data.summary || {});
       updatePagination(data.pagination);
     } catch (err) {
       console.error('loadUsers error:', err);
@@ -119,10 +119,10 @@
   }
 
   // ---------- Update Stats ----------
-  function updateStats() {
-    statTotal.textContent = users.length;
-    statActive.textContent = users.filter(u => u.status === 'active').length;
-    statInactive.textContent = users.filter(u => u.status === 'inactive').length;
+  function updateStats(summary) {
+    statTotal.textContent = summary.total_users ?? users.length;
+    statActive.textContent = summary.active_users ?? users.filter(u => u.status === 'active').length;
+    statInactive.textContent = summary.inactive_users ?? users.filter(u => u.status === 'inactive').length;
     statAdmins.textContent = users.filter(u => (u.roles || []).some(rid => {
       const r = allRoles.find(x => x.id == rid);
       return r && (r.name === 'admin' || r.name === 'super_admin');

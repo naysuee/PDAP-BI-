@@ -132,13 +132,6 @@ function can_access(string $perm, array $userPerms, bool $isSuperAdmin): bool {
     <?php endif; ?>
   </nav>
 
-  <!-- Logout -->
-  <div class="px-2 py-4 border-t border-blue-100 dark:border-gray-700">
-    <a href="<?= htmlspecialchars($sidebarBaseUrl) ?>/logout.php" class="sidebar-link flex items-center space-x-3 px-2 py-2 rounded hover:bg-blue-50 dark:hover:bg-gray-700 text-blue-900 dark:text-gray-200">
-      <i data-lucide="log-out" class="w-5 h-5 flex-shrink-0 text-blue-800 dark:text-blue-400"></i>
-      <span class="sidebar-text">Logout</span>
-    </a>
-  </div>
 </aside>
 
 <!-- Automatically initialise Lucide icons for the sidebar -->

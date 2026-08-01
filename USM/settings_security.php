@@ -57,6 +57,7 @@ $settings = [
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>UI Customization - DataPrep</title>
+  <?php include __DIR__ . '/../components/theme-init.php'; ?>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
